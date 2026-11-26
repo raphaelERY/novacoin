@@ -17,6 +17,13 @@ const HOST = process.env.HOST || '0.0.0.0';
 initAudit(process.env.AUDIT_LOG ?? fileURLToPath(new URL('../../data/audit.log', import.meta.url)));
 const dbPath = process.env.DB_PATH ?? fileURLToPath(new URL('../../data/node.db', import.meta.url));
 
+// Render efface son disque à chaque mise en veille : sans base permanente, la chaîne serait perdue.
+// On refuse donc de démarrer plutôt que de tourner sans sauvegarde (Render garde alors l'ancienne version en ligne).
+if (process.env.RENDER === 'true' && !process.env.DATABASE_URL) {
+  console.error('[pg] DATABASE_URL manquante : ajoutez l’adresse Neon dans Render → Environment. Démarrage refusé pour ne perdre aucun bloc.');
+  process.exit(1);
+}
+
 // Hébergeur sans disque permanent (Render gratuit) : la chaîne est restaurée depuis PostgreSQL (Neon)
 const mirror = process.env.DATABASE_URL ? new PgMirror(process.env.DATABASE_URL) : null;
 let saved = 0;
@@ -81,7 +88,9 @@ server.listen(PORT, HOST, () => {
   console.log(`Hauteur ${node.chain.height}, genesis ${node.chain.chain[0].hash.slice(0, 16)}…`);
   console.log('⚠  Blockchain expérimentale, non auditée : ne pas utiliser avec des fonds réels.');
   // minage automatique au démarrage (hébergeur qui s'endort : sans ça les virements ne seraient jamais confirmés)
-  if (process.env.MINER_ADDRESS) {
+  if (process.env.MINER_ADDRESS && process.env.RENDER === 'true') {
+    console.warn('[miner] MINER_ADDRESS ignorée : le règlement de Render interdit le minage. Minez depuis un PC.');
+  } else if (process.env.MINER_ADDRESS) {
     try { node.miner.start(process.env.MINER_ADDRESS.trim(), Number(process.env.MINER_THREADS ?? 1)); console.log('[miner] minage automatique démarré'); }
     catch (e) { console.error('[miner] MINER_ADDRESS invalide :', (e as Error).message); }
   }
