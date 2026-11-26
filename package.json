@@ -13,7 +13,7 @@
     "dev:backend": "npm -w @nova/backend run dev",
     "dev:frontend": "npm -w @nova/frontend run dev",
     "build": "npm -w @nova/frontend run build",
-    "start": "concurrently -k -n node,web \"npm -w @nova/backend run start\" \"npm -w @nova/frontend run start\"",
+    "start": "node scripts/start.mjs",
     "test": "vitest run",
     "typecheck": "tsc -p backend --noEmit && tsc -p frontend --noEmit",
     "backup": "npm -w @nova/backend run backup",
