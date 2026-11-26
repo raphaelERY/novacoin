@@ -1,0 +1,29 @@
+{
+  "name": "@nova/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --disable-warning=ExperimentalWarning --import tsx --watch src/index.ts",
+    "start": "node --disable-warning=ExperimentalWarning --import tsx src/index.ts",
+    "backup": "node --disable-warning=ExperimentalWarning --import tsx src/backup.ts",
+    "admin:setup": "node --disable-warning=ExperimentalWarning --import tsx src/admin-setup.ts",
+    "shop:key": "node --disable-warning=ExperimentalWarning --import tsx src/shop-key.ts"
+  },
+  "dependencies": {
+    "@nova/shared": "*",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1",
+    "pg": "^8.16.3",
+    "tsx": "^4.20.6",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.5",
+    "@types/node": "^22.19.1",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.1"
+  }
+}

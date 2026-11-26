@@ -1,0 +1,32 @@
+# Réseau local de démonstration : 2 nœuds P2P + l'interface web.
+# Interface : http://localhost:3000 (nœud 1 sur :4000, nœud 2 sur :4001)
+services:
+  node1:
+    build: .
+    command: npm -w @nova/backend run start
+    environment:
+      - PORT=4000
+      - DB_PATH=/app/data/node.db
+    ports: ["4000:4000"]
+    volumes: [node1-data:/app/data]
+
+  node2:
+    build: .
+    command: npm -w @nova/backend run start
+    environment:
+      - PORT=4000
+      - DB_PATH=/app/data/node.db
+      - PEERS=ws://node1:4000/p2p
+    ports: ["4001:4000"]
+    volumes: [node2-data:/app/data]
+    depends_on: [node1]
+
+  web:
+    build: .
+    command: npm -w @nova/frontend run start
+    ports: ["3000:3000"]
+    depends_on: [node1]
+
+volumes:
+  node1-data:
+  node2-data:

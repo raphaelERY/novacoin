@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink-950: #05070f;
+  --color-ink-900: #0a0e1c;
+  --color-ink-800: #11162a;
+  --color-ink-700: #1a2140;
+  --color-nova-violet: #8b5cf6;
+  --color-nova-blue: #3b82f6;
+  --color-nova-cyan: #22d3ee;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root { color-scheme: dark; }
+
+body {
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgb(139 92 246 / 0.18), transparent 60%),
+    radial-gradient(1000px 500px at 110% 10%, rgb(59 130 246 / 0.16), transparent 60%),
+    var(--color-ink-950);
+  background-attachment: fixed;
+  color: #e6e8f2;
+  min-height: 100vh;
+}
+
+.card {
+  @apply min-w-0 rounded-2xl border border-white/[0.06] bg-ink-900/70 backdrop-blur-xl shadow-[0_8px_40px_-12px_rgb(0_0_0/0.6)];
+}
+.gradient-text { @apply bg-gradient-to-r from-nova-violet via-indigo-400 to-nova-blue bg-clip-text text-transparent; }
+.input {
+  @apply w-full rounded-xl border border-white/10 bg-ink-800/80 px-4 py-3 text-sm outline-none transition
+    placeholder:text-slate-500 focus:border-nova-violet/60 focus:ring-2 focus:ring-nova-violet/20;
+}
+.label { @apply mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-400; }
+.mono { @apply font-mono break-all; }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #1f2747; border-radius: 8px; }

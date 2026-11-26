@@ -1,0 +1,25 @@
+# Déploiement Render (offre gratuite) : Dashboard → New → Blueprint → ce dépôt.
+# La blockchain est conservée dans PostgreSQL (Neon, gratuit) car le disque Render gratuit est effacé à chaque mise en veille.
+services:
+  - type: web
+    name: novacoin
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci && npm run build
+    startCommand: node scripts/online.mjs --render
+    healthCheckPath: /api/info
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL # chaîne de connexion Neon (postgresql://…?sslmode=require)
+        sync: false
+      # Pas de minage sur Render : son règlement l'interdit. Les blocs sont minés par des PC (voir deploy/RENDER.md).
+      - key: SHOP_PRIVATE_KEY # boutique NFT : npm run shop:key sur votre PC
+        sync: false
+      - key: SHOP_PAY_TO # adresse qui reçoit les paiements NFT en NVC
+        value: nvc4b6a063fccd5a78e029a59328756c6e00a857f6a51f030b7
+      - key: ADMIN_PASSWORD_HASH # npm run admin:render sur votre PC
+        sync: false
+      - key: ADMIN_TOTP_SECRET
+        sync: false

@@ -1,0 +1,37 @@
+{
+  "name": "nova-coin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NovaCoin (NVC) \u2014 blockchain exp\u00e9rimentale Proof of Work",
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n node,web -c magenta,cyan \"npm -w @nova/backend run dev\" \"npm -w @nova/frontend run dev\"",
+    "dev:backend": "npm -w @nova/backend run dev",
+    "dev:frontend": "npm -w @nova/frontend run dev",
+    "build": "npm -w @nova/frontend run build",
+    "start": "concurrently -k -n node,web \"npm -w @nova/backend run start\" \"npm -w @nova/frontend run start\"",
+    "test": "vitest run",
+    "typecheck": "tsc -p backend --noEmit && tsc -p frontend --noEmit",
+    "backup": "npm -w @nova/backend run backup",
+    "prod": "npm run build && npm run start",
+    "admin:setup": "npm -w @nova/backend run admin:setup",
+    "online": "node scripts/online.mjs",
+    "admin:render": "npm -w @nova/backend run admin:setup -- --print",
+    "shop:key": "npm -w @nova/backend run shop:key",
+    "nft:serpents": "node scripts/import-serpents.mjs"
+  },
+  "devDependencies": {
+    "@types/supertest": "^7.2.1",
+    "concurrently": "^9.2.5",
+    "supertest": "^7.3.2",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

@@ -1,0 +1,67 @@
+# API REST
+
+Base : `http://localhost:4000/api`. Réponses JSON ; erreurs `{ "error": "message" }` avec code 4xx/5xx.
+Montants : chaînes d'entiers en unités (1 NVC = 100 000 000). Rate limit : 600 requêtes/min/IP (configurable).
+
+## Chaîne & statistiques
+
+| Méthode | Route | Description |
+|---|---|---|
+| GET | `/info` | Config, hauteur, pointe, difficulté, prochaine difficulté, récompense, prochain halving, masse émise |
+| GET | `/stats?blocks=50` | Temps moyen de bloc, hashrate estimé, comptes, séries pour graphiques |
+| GET | `/chain/validate` | Revalide toute la chaîne depuis le genesis |
+| GET | `/search/:q` | Résout hauteur / hash de bloc / hash de tx / adresse → `{type, id}` |
+
+## Blocs
+
+| GET | `/blocks?limit=20&offset=0` | Derniers blocs (résumés), du plus récent au plus ancien |
+|---|---|---|
+| GET | `/blocks/:hauteurOuHash` | Bloc complet + confirmations |
+
+## Transactions
+
+| Méthode | Route | Description |
+|---|---|---|
+| GET | `/transactions?limit=20&coinbase=false` | Dernières transactions confirmées |
+| GET | `/transactions/:hash` | Tx confirmée ou en attente |
+| POST | `/transactions` | Soumet une tx **déjà signée** (voir ci-dessous). 201 si acceptée en mempool |
+| GET | `/mempool` | Transactions en attente |
+
+Corps de `POST /transactions` (signé côté client avec `signTransaction` de `@nova/shared`) :
+
+```json
+{ "hash": "…", "from": "nvc…", "to": "nvc…", "amount": "1250000000", "fee": "1000",
+  "nonce": 0, "timestamp": 1767225600000, "publicKey": "…64 hex", "signature": "…128 hex",
+  "memo": "Libellé facultatif (1-140 caractères, signé, public)" }
+```
+
+`memo` est facultatif ; s'il est présent il est inclus dans le hash signé (`…|publicKey|memo`).
+
+Le `nonce` doit être `nextNonce` renvoyé par `/address/:address`.
+
+## Adresses / wallets
+
+| GET | `/address/:address?limit=50&offset=0` | Solde, solde disponible, entrées/sorties en attente, nonce, `nextNonce`, historique |
+|---|---|---|
+
+Les wallets sont créés et les transactions signées **dans le client** : aucune route ne reçoit de clé privée.
+
+## Minage
+
+| Méthode | Route | Description |
+|---|---|---|
+| GET | `/mining` | État : hashrate, threads, job en cours, blocs minés, difficulté, récompense |
+| POST | `/mining/start` | `{ "address": "nvc…", "threads": 3 }` |
+| POST | `/mining/stop` | Arrête les workers |
+
+## Réseau
+
+| Méthode | Route | Description |
+|---|---|---|
+| GET | `/network/peers` | Pairs connectés (entrants/sortants, hauteur annoncée) |
+| POST | `/network/peers` | `{ "url": "ws://hôte:4000/p2p" }` connexion (avec reconnexion automatique) |
+
+## WebSocket interface : `ws://localhost:4000/ws`
+
+Événements poussés : `{type:"block", height, hash, origin}`, `{type:"tx", hash}`, `{type:"reorg", height}`,
+`{type:"mining", status}` (chaque seconde pendant le minage).
