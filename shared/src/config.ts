@@ -17,9 +17,10 @@ export const CONFIG = {
   /** Clé publique (hex) autorisée à valider des blocs sans minage (Proof of Authority). '' = minage seul.
    *  Fixée au démarrage par le nœud qui détient la clé d'autorité (voir backend/src/index.ts). */
   authorityPublicKey: '',
-  /** Le premine est bloqué puis libéré par tranches égales : 1/vestingPeriods tous les vestingPeriodDays jours. */
+  /** Blocage du premine (choix du propriétaire) : à partir du 1er décembre 2026, libération de
+   *  vestingPerPeriod NVC tous les vestingPeriodDays jours (12,6 M en 13 tranches). 0 = aucun blocage. */
   vestingStart: Date.UTC(2026, 11, 1), // 1er décembre 2026, 00:00 UTC
-  vestingPeriods: 0, // 0 = premine entièrement disponible dès le genesis (choix du propriétaire)
+  vestingPerPeriod: 1_000_000,
   vestingPeriodDays: 30,
   /** Temps cible entre deux blocs, en secondes. */
   targetBlockTime: 60,

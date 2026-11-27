@@ -54,7 +54,7 @@ Les paramètres de consensus sont dans [`shared/src/config.ts`](shared/src/confi
 | Décimales | 8 (1 NVC = 100 000 000 unités) |
 | Offre maximale | **21 000 000 NVC**, jamais plus (vérifié au démarrage du nœud) |
 | Premine (bloc genesis) | 12 600 000 NVC (60 %) pour `premineAddress` |
-| Vesting du premine | Désactivé (`vestingPeriods: 0`) : premine entièrement disponible |
+| Vesting du premine | À partir du 1er décembre 2026 : 1 000 000 NVC libérés tous les 30 jours (13 tranches), règle de consensus |
 | Récompense initiale | 20 NVC (8 400 000 NVC au total pour les mineurs) |
 | Halving | tous les 210 000 blocs |
 | Temps cible | 60 s |

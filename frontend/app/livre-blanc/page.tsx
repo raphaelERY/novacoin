@@ -36,7 +36,9 @@ export default function WhitePaper() {
           <li><strong>Offre maximale : {nf(CONFIG.maxSupply)} NVC</strong>, jamais plus. Le logiciel refuse de démarrer si les règles permettaient de dépasser ce plafond.</li>
           <li><strong>Part du créateur : {formatAmount(premine)} NVC ({Math.round((CONFIG.premineAmount / CONFIG.maxSupply) * 100)} %)</strong>, créés dans le premier bloc (« genesis ») sur une adresse publique et vérifiable :
             <span className="mt-1 block break-all font-mono text-xs text-slate-400">{CONFIG.premineAddress}</span>
-            {CONFIG.vestingPeriods > 0 ? ` Cette part est libérée progressivement en ${CONFIG.vestingPeriods} tranches de ${CONFIG.vestingPeriodDays} jours.` : ' Cette part n’est pas bloquée : le créateur peut en disposer librement.'}
+            {CONFIG.vestingPerPeriod > 0
+              ? ` Cette part est bloquée par une règle de la blockchain à partir du ${new Date(CONFIG.vestingStart).toLocaleDateString('fr-FR', { timeZone: 'UTC' })} : ${nf(CONFIG.vestingPerPeriod)} NVC sont libérés tous les ${CONFIG.vestingPeriodDays} jours (${Math.ceil(CONFIG.premineAmount / CONFIG.vestingPerPeriod)} tranches). Tout virement qui dépasserait la part libérée est refusé par le réseau.`
+              : ' Cette part n’est pas bloquée : le créateur peut en disposer librement.'}
           </li>
           <li><strong>Création par les blocs : au maximum {nf(minedMax)} NVC</strong>, à raison de {CONFIG.initialReward} NVC par bloc, divisés par deux tous les {nf(CONFIG.halvingInterval)} blocs.</li>
           <li>Divisible en {CONFIG.decimals} décimales (1 NVC = {nf(10 ** CONFIG.decimals)} unités). Les calculs utilisent uniquement des nombres entiers.</li>
