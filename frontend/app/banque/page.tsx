@@ -9,6 +9,7 @@ import { useLive } from '@/lib/live';
 import { useWallet } from '@/lib/wallet';
 import { delta, describe, fr, loadStatement, useBeneficiaries, useHolder, type Operation } from '@/lib/bank';
 import { BCard, Money } from '@/components/bank';
+import { NovaStats } from '@/components/NovaStats';
 
 const DAY = 86_400_000;
 const RANGES = { '1J': [DAY, 'aujourd’hui'], '1S': [7 * DAY, 'cette semaine'], '1M': [30 * DAY, 'ce mois-ci'], '1A': [365 * DAY, 'cette année'] } as const;
@@ -175,6 +176,8 @@ export default function Accounts() {
           )}
         </BCard>
       </motion.section>
+
+      <motion.section {...fade(5)} aria-label="Le NVC en chiffres"><NovaStats /></motion.section>
     </div>
   );
 }

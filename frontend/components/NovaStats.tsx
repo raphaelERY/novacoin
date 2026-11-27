@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Info } from 'lucide-react';
-import { formatAmount } from '@nova/shared';
+import { fr } from '@/lib/bank';
 import { useApi } from '@/lib/api';
 import { formatHashrate } from './ui';
 import { BCard } from './bank';
@@ -50,55 +50,55 @@ export function NovaStats() {
     <BCard>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="font-semibold">NovaCoin (NVC) en chiffres</h2>
-          <p className="text-xs text-slate-500">Données réelles de la blockchain, mises à jour à chaque bloc et vérifiables dans l’explorateur.</p>
+          <h2 className="font-semibold">Le NVC en chiffres</h2>
+          <p className="text-xs text-neutral-400">Données réelles de la blockchain, mises à jour à chaque bloc et vérifiables dans l’explorateur.</p>
         </div>
-        <div className="flex gap-1 rounded-xl bg-slate-100 p-1 text-sm" role="group" aria-label="Période">
+        <div className="flex gap-1 rounded-full bg-white/[0.06] p-1 text-sm" role="group" aria-label="Période">
           {RANGES.map(([k, l]) => (
             <button key={k} onClick={() => setRange(k)} aria-pressed={range === k}
-              className={`rounded-lg px-3 py-1.5 font-medium ${range === k ? 'bg-white shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>{l}</button>
+              className={`rounded-full px-3 py-1.5 font-medium ${range === k ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'}`}>{l}</button>
           ))}
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 sm:col-span-1">
-          <div className="text-xs text-amber-800">Prix de marché de 1 NVC</div>
-          <div className="text-lg font-bold text-amber-900">Non coté</div>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="rounded-xl border border-amber-400/25 bg-amber-400/[0.07] p-3 col-span-2">
+          <div className="text-xs text-amber-200">Prix de marché de 1 NVC</div>
+          <div className="text-lg font-bold text-amber-200">Non coté</div>
           {rate && (
-            <div className="mt-1 text-sm text-amber-950">
+            <div className="mt-1 text-sm text-amber-200">
               <a href="/nft" className="font-semibold underline">En boutique NFT</a> : 1 NVC = {rate.min === rate.max ? eur(Math.round(rate.min * 100)) : `${eur(Math.round(rate.min * 100))} à ${eur(Math.round(rate.max * 100))}`} d’achats
             </div>
           )}
-          <div className="mt-1 flex gap-1 text-xs text-amber-800"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />{rate ? 'Valeur d’usage dans la boutique, pas un cours : les NVC ne s’échangent pas contre des euros.' : data?.priceNote ?? 'Aucun marché n’échange encore le NVC.'}</div>
+          <div className="mt-1 flex gap-1 text-xs text-amber-200"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />{rate ? 'Valeur d’usage dans la boutique, pas un cours : les NVC ne s’échangent pas contre des euros.' : data?.priceNote ?? 'Aucun marché n’échange encore le NVC.'}</div>
         </div>
         <Mini label="Puissance actuelle" value={series.length ? formatHashrate(series.at(-1)!.hashrate) : '—'} hint="sécurité du réseau" />
-        <Mini label="Volume échangé" value={`${formatAmount(total, 2)} NVC`} hint={`sur ${RANGES.find((r) => r[0] === range)![1]}`} />
-        <Mini label="NVC en circulation" value={series.length ? formatAmount(series.at(-1)!.supply, 0) : '—'} hint="sur 21 000 000 maximum" />
+        <Mini label="Volume échangé" value={`${fr(total, 2)} NVC`} hint={`sur ${RANGES.find((r) => r[0] === range)![1]}`} />
+        <Mini label="NVC en circulation" value={series.length ? fr(series.at(-1)!.supply, 0) : '—'} hint="sur 21 000 000 maximum" />
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Indicateur">
         {METRICS.map((x) => (
           <button key={x.key} role="tab" aria-selected={metric === x.key} onClick={() => setChosen(x.key)}
-            className={`rounded-full border px-3 py-1.5 text-sm font-medium ${metric === x.key ? 'border-[#1e2a5a] bg-[#1e2a5a] text-white' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}>{x.label}</button>
+            className={`rounded-full border px-3 py-1.5 text-sm font-medium ${metric === x.key ? 'border-white bg-white text-black' : 'border-white/10 text-neutral-300 hover:bg-white/5'}`}>{x.label}</button>
         ))}
       </div>
 
       <div className="relative mt-4 h-60">
-        {error ? <p className="py-16 text-center text-sm text-rose-600">{error}</p> : (
+        {error ? <p className="py-16 text-center text-sm text-rose-400">{error}</p> : (
           <ResponsiveContainer>
             <AreaChart data={points} margin={{ left: 0, right: 8, top: 8 }}>
-              <defs><linearGradient id="nvs" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#4f46e5" stopOpacity={0.3} /><stop offset="100%" stopColor="#4f46e5" stopOpacity={0} /></linearGradient></defs>
-              <CartesianGrid stroke="#e2e8f0" vertical={false} />
-              <XAxis dataKey="t" tickFormatter={(t: number) => hourly ? `${new Date(t).getHours()}h` : new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} stroke="#94a3b8" fontSize={11} tickLine={false} minTickGap={24} />
-              <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} width={52} tickFormatter={compact} domain={metric === 'supply' ? ['dataMin', 'dataMax'] : [0, 'auto']} />
-              <Tooltip labelFormatter={(t) => label(Number(t))} formatter={(v) => [m.fmt(Number(v)), m.label]} contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 }} />
-              <Area type="monotone" dataKey="v" stroke="#4f46e5" strokeWidth={2} fill="url(#nvs)" isAnimationActive={false} />
+              <defs><linearGradient id="nvs" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#ffffff" stopOpacity={0.18} /><stop offset="100%" stopColor="#ffffff" stopOpacity={0} /></linearGradient></defs>
+              <CartesianGrid stroke="rgba(255,255,255,.06)" vertical={false} />
+              <XAxis dataKey="t" tickFormatter={(t: number) => hourly ? `${new Date(t).getHours()}h` : new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} stroke="#737373" fontSize={11} tickLine={false} minTickGap={24} />
+              <YAxis stroke="#737373" fontSize={11} tickLine={false} width={52} tickFormatter={compact} domain={metric === 'supply' ? ['dataMin', 'dataMax'] : [0, 'auto']} />
+              <Tooltip labelFormatter={(t) => label(Number(t))} formatter={(v) => [m.fmt(Number(v)), m.label]} contentStyle={{ background: '#1a1a1a', borderRadius: 14, border: '1px solid rgba(255,255,255,.1)', color: '#fff', fontSize: 12 }} />
+              <Area type="monotone" dataKey="v" stroke="#ffffff" strokeWidth={2} fill="url(#nvs)" isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
         )}
         {allZero && (
-          <p className="pointer-events-none absolute inset-x-0 top-1/3 text-center text-sm text-slate-500">
+          <p className="pointer-events-none absolute inset-x-0 top-1/3 text-center text-sm text-neutral-400">
             {metric === 'volume' || metric === 'transfers' ? 'Aucun virement sur cette période : la courbe monte dès le premier.' : 'Aucune activité sur cette période.'}
           </p>
         )}
@@ -108,9 +108,9 @@ export function NovaStats() {
 }
 
 const Mini = ({ label, value, hint }: { label: string; value: string; hint: string }) => (
-  <div className="rounded-xl border border-slate-200 p-3">
-    <div className="text-xs text-slate-500">{label}</div>
+  <div className="rounded-2xl border border-white/10 p-3">
+    <div className="text-xs text-neutral-400">{label}</div>
     <div className="truncate text-lg font-bold tabular-nums">{value}</div>
-    <div className="text-xs text-slate-500">{hint}</div>
+    <div className="text-xs text-neutral-400">{hint}</div>
   </div>
 );
