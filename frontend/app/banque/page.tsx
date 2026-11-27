@@ -12,6 +12,7 @@ import { BCard, Money } from '@/components/bank';
 import { NovaStats } from '@/components/NovaStats';
 import { MinerStats } from '@/components/MinerStats';
 import { BurnCounter } from '@/components/BurnCounter';
+import { InstallApp } from '@/components/InstallApp';
 
 const DAY = 86_400_000;
 const RANGES = { '1J': [DAY, 'aujourd’hui'], '1S': [7 * DAY, 'cette semaine'], '1M': [30 * DAY, 'ce mois-ci'], '1A': [365 * DAY, 'cette année'] } as const;
@@ -123,11 +124,13 @@ export default function Accounts() {
 
       <motion.section {...fade(2)}><NovaCard address={me} holder={holder} /></motion.section>
 
+      <InstallApp className="rounded-3xl border border-white/[0.07] bg-[#1a1a1a] p-5 sm:hidden" />
+
       <motion.section {...fade(3)}>
         <h2 className="mb-4 text-sm font-medium text-neutral-400">Actions rapides</h2>
-        <div className="grid grid-cols-4 gap-2">
+        <div className="flex justify-around gap-2">
           {[{ href: '/banque/virement', icon: ArrowUpRight, l: 'Envoyer' }, { href: '/banque/rib', icon: ArrowDownLeft, l: 'Recevoir' }, { href: '/nft', icon: ShoppingBag, l: 'Payer' }].map((a) => (
-            <Link key={a.l} href={a.href} className="group flex flex-col items-center gap-2 text-xs text-neutral-300">
+            <Link key={a.l} href={a.href} className={`group flex ${a.href === '/nft' ? 'web-only' : ''} flex-col items-center gap-2 text-xs text-neutral-300`}>
               <span className="grid h-14 w-14 place-items-center rounded-full bg-[#1a1a1a] ring-1 ring-white/10 transition group-hover:bg-white group-hover:text-black"><a.icon className="h-5 w-5" /></span>{a.l}
             </Link>
           ))}
@@ -182,7 +185,7 @@ export default function Accounts() {
       <motion.section {...fade(5)}>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-medium text-neutral-400">Mon minage</h2>
-          <Link href="/mining" className="text-sm text-white hover:underline">Télécharger le mineur</Link>
+          <Link href="/mining" className="web-only text-sm text-white hover:underline">Télécharger le mineur</Link>
         </div>
         <BCard><MinerStats address={me} compact /></BCard>
       </motion.section>

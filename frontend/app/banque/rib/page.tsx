@@ -8,6 +8,7 @@ import { useWallet } from '@/lib/wallet';
 import { accountNumber, fr, useHolder } from '@/lib/bank';
 import { CopyButton } from '@/components/ui';
 import { BButton, BCard, BError, bInput, bLabel } from '@/components/bank';
+import { InstallApp } from '@/components/InstallApp';
 
 /** Réserve un pseudo : virement de 1 unité vers le registre avec le libellé « @pseudo » (voir shared/src/names.ts). */
 function Pseudo({ me, name }: { me: string; name: string | null }) {
@@ -93,6 +94,7 @@ export default function Rib() {
           <div><label htmlFor="holder" className={bLabel}>Nom du titulaire affiché</label>
             <input id="holder" className={bInput} value={holder} onChange={(e) => setHolder(e.target.value)} placeholder="Votre nom" maxLength={60} />
             <p className="mt-1 text-xs text-neutral-500">Enregistré sur cet appareil uniquement, jamais sur la blockchain.</p></div>
+          <div className="border-t border-white/10 pt-4"><InstallApp /></div>
           <BButton variant="danger" className="w-full" onClick={w.lock}><LogOut className="h-4 w-4" />Se déconnecter</BButton>
         </BCard>
       </div>

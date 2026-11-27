@@ -1,18 +1,22 @@
 import type { MetadataRoute } from 'next';
 
-// Rend le site installable sur téléphone (écran d'accueil, plein écran).
+// Appli téléphone « NOVA » : uniquement la banque (portée /banque), en plein écran depuis l'écran d'accueil.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'NovaCoin Wallet',
-    short_name: 'NovaCoin',
-    description: 'Wallet, minage et explorateur NovaCoin (NVC)',
-    start_url: '/',
+    id: '/banque',
+    name: 'NOVA Banque',
+    short_name: 'NOVA',
+    description: 'Votre banque en NovaCoin (NVC) : comptes, virements, relevés. Vos clés restent sur votre téléphone.',
+    start_url: '/banque',
+    scope: '/banque',
     display: 'standalone',
-    background_color: '#05070f',
-    theme_color: '#05070f',
+    orientation: 'portrait',
+    background_color: '#0a0a0a',
+    theme_color: '#0a0a0a',
     icons: [
-      { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-      { src: '/apple-icon.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/app/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   };
 }

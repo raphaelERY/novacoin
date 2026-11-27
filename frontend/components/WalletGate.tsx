@@ -41,7 +41,7 @@ function Unlock() {
 
 type Mode = 'menu' | 'create' | 'mnemonic' | 'key';
 
-function Onboarding() {
+export function Onboarding() {
   const w = useWallet();
   const [mode, setMode] = useState<Mode>('menu');
   const [mnemonic, setMnemonic] = useState('');

@@ -42,3 +42,8 @@ body {
 @media print {
   .bank, .bank * { color: #000 !important; background: transparent !important; border-color: #ccc !important; box-shadow: none !important; }
 }
+
+/* Appli installée (écran d'accueil) : uniquement la banque, sans les liens vers le reste du site */
+@media (display-mode: standalone) {
+  .web-only { display: none !important; }
+}

@@ -3,11 +3,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDownLeft, ArrowLeftRight, FileText, House, Landmark, Loader2, LogOut, ShieldCheck, User, Users, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeftRight, FileText, House, Loader2, LogOut, ShieldCheck, User, Users, X } from 'lucide-react';
 import { useApi, type AddressInfo } from '@/lib/api';
 import { useLive } from '@/lib/live';
 import { useWallet } from '@/lib/wallet';
 import { fr, useBeneficiaries } from '@/lib/bank';
+import { Onboarding } from './WalletGate';
 
 export function BCard({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`min-w-0 rounded-3xl border border-white/[0.07] bg-[#1a1a1a] p-5 ${className}`}>{children}</div>;
@@ -57,15 +58,7 @@ function Login() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   if (!w.ready) return null;
-  if (!w.address) return (
-    <BCard className="mx-auto max-w-md p-8 text-center">
-      <Landmark className="mx-auto h-9 w-9 text-white" />
-      <h1 className="mt-4 text-xl font-semibold">Ouvrir un compte NovaCoin</h1>
-      <p className="mt-2 text-sm text-neutral-400">Votre compte est créé et sécurisé dans ce navigateur : vos clés ne quittent jamais votre appareil.</p>
-      <Link href="/wallet" className="mt-6 inline-flex rounded-full bg-white px-6 py-3 text-sm font-semibold text-black hover:bg-neutral-200">Ouvrir mon compte</Link>
-      <p className="mt-3 text-xs text-neutral-500">Une fois le compte créé, revenez sur cette page.</p>
-    </BCard>
-  );
+  if (!w.address) return <div className="mx-auto max-w-md"><Onboarding /></div>; // création ou import du compte, sans quitter la banque
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
       <BCard className="mx-auto max-w-md p-8">
@@ -123,7 +116,7 @@ export function BankShell({ children }: { children: ReactNode }) {
   const active = (h: string) => (h === '/banque' ? path === h : path.startsWith(h));
   return (
     <div className="bank min-h-screen overflow-x-clip bg-[#0a0a0a] text-white [color-scheme:dark]">
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0a0a0a]/85 backdrop-blur print:hidden">
+      <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] border-b border-white/[0.06] bg-[#0a0a0a]/85 backdrop-blur print:hidden">
         <div className="mx-auto grid max-w-3xl grid-cols-[1fr_auto_1fr] items-center px-4 py-4">
           <span className="flex items-center gap-2 text-xs text-neutral-500" title={connected ? 'Réseau connecté' : 'Réseau hors ligne'}>
             <span className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-400' : 'bg-rose-500'}`} /><span className="hidden sm:inline">{connected ? 'Réseau connecté' : 'Hors ligne'}</span>
@@ -132,7 +125,7 @@ export function BankShell({ children }: { children: ReactNode }) {
           <div className="flex justify-end">
             {w.unlocked
               ? <button onClick={w.lock} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-neutral-400 hover:bg-white/5 hover:text-white"><LogOut className="h-4 w-4" /><span className="hidden sm:inline">Déconnexion</span></button>
-              : <Link href="/" className="text-xs text-neutral-500 hover:text-white">Wallet avancé</Link>}
+              : <Link href="/" className="web-only text-xs text-neutral-500 hover:text-white">Wallet avancé</Link>}
           </div>
         </div>
         {w.unlocked && (
@@ -160,7 +153,7 @@ export function BankShell({ children }: { children: ReactNode }) {
         </nav>
       )}
       <footer className="mx-auto max-w-3xl px-4 pb-28 text-xs text-neutral-600 sm:pb-8 print:hidden">
-        NovaCoin est une blockchain expérimentale non auditée. Les NVC ne sont pas une monnaie légale et ne sont couverts par aucune garantie des dépôts. <Link href="/livre-blanc" className="underline">Livre blanc</Link> · <Link href="/transparence" className="underline">Transparence</Link> · <Link href="/reseau" className="underline">Réseau</Link> · <Link href="/bug-bounty" className="underline">Bug bounty</Link>
+        NovaCoin est une blockchain expérimentale non auditée. Les NVC ne sont pas une monnaie légale et ne sont couverts par aucune garantie des dépôts. <span className="web-only"><Link href="/livre-blanc" className="underline">Livre blanc</Link> · <Link href="/transparence" className="underline">Transparence</Link> · <Link href="/reseau" className="underline">Réseau</Link> · <Link href="/bug-bounty" className="underline">Bug bounty</Link></span>
       </footer>
     </div>
   );
