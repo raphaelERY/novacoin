@@ -5,7 +5,7 @@ import { createServer, request as httpRequest } from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { randomUUID } from 'node:crypto';
-import { NAMES_ADDRESS, NAME_RE, blockHash, buildDirectory, isValidAddress, lockedPremine, normName, type Block } from '@nova/shared';
+import { NAMES_ADDRESS, NAME_RE, blockHash, buildDirectory, formatAmount, isValidAddress, lockedPremine, normName, type Block } from '@nova/shared';
 import type { NovaNode } from '../node';
 import { ValidationError } from '../core/validation';
 import { createAdmin, type AdminConfig } from '../security/admin';
@@ -118,6 +118,37 @@ export function createApp(node: NovaNode, opts: ServerOptions = {}) {
     const address = directory().byName.get(name);
     if (!address) return void res.status(404).json({ error: `@${name} n’est attribué à aucun compte`, available: true });
     res.json({ name, address });
+  });
+
+  // --- Offre : adresses standard lues par CoinGecko, CoinMarketCap et les plateformes (un nombre en texte brut) ---
+  // Circulation = NVC créés − NVC brûlés (adresses sans clé) − part du fondateur encore verrouillée.
+  const BURN = [NAMES_ADDRESS];
+  const supplyNow = () => {
+    const minted = c.supply(), burned = BURN.reduce((s, a) => s + c.state.balance(a), 0n);
+    const locked = lockedPremine(node.cfg, Date.now()), max = BigInt(node.cfg.maxSupply) * 10n ** BigInt(node.cfg.decimals);
+    const circulating = minted - burned - locked;
+    return { max, minted, burned, locked, circulating: circulating > 0n ? circulating : 0n };
+  };
+  const plain = (u: bigint) => formatAmount(u).replace(/,/g, '');
+  api.get('/supply/total', (_req, res) => void res.type('text/plain').send(plain(supplyNow().max)));
+  api.get('/supply/circulating', (_req, res) => void res.type('text/plain').send(plain(supplyNow().circulating)));
+  api.get('/supply', (_req, res) => {
+    const x = supplyNow();
+    res.json(Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plain(v)])));
+  });
+
+  // Plus gros détenteurs (rich list), avec les adresses connues nommées
+  api.get('/richlist', (req, res) => {
+    const limit = int(req.query.limit, 100, 500), minted = c.supply();
+    const labels = new Map([[node.cfg.premineAddress, 'Fondateur (part en partie verrouillée)'], [NAMES_ADDRESS, 'Adresse de brûlage (pseudos)']]);
+    const all = [...c.state.balances].filter(([, b]) => b > 0n).sort((x, y) => (y[1] > x[1] ? 1 : y[1] < x[1] ? -1 : 0));
+    res.json({
+      holders: all.length, minted: minted.toString(),
+      top: all.slice(0, limit).map(([address, balance], i) => ({
+        rank: i + 1, address, balance: balance.toString(), share: Number((balance * 1_000_000n) / (minted || 1n)) / 10_000,
+        name: directory().byAddr.get(address) ?? null, label: labels.get(address) ?? null,
+      })),
+    });
   });
 
   api.get('/info', (_req, res) => {

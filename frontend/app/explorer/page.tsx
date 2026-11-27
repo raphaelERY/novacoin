@@ -29,7 +29,7 @@ export default function ExplorerPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Explorateur" subtitle="Blocs, transactions et adresses de la chaîne NovaCoin" />
+      <PageHeader title="Explorateur" subtitle="Blocs, transactions et adresses de la chaîne NovaCoin" action={<Link href="/classement" className="text-sm text-violet-300 hover:underline">Classement des détenteurs →</Link>} />
       <form onSubmit={search} className="flex gap-2">
         <div className="relative flex-1"><Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <input className="input pl-10" placeholder="Hauteur, hash de bloc, hash de transaction ou adresse" value={q} onChange={(e) => setQ(e.target.value)} /></div>

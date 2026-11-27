@@ -91,3 +91,12 @@ L'annuaire est recalculé depuis les blocs : premier arrivé, premier servi, un 
 | POST | `/api/pool/submit` `{ id, nonce }` | Une part ; si c'est aussi un bloc, la récompense (−1 %) est répartie entre les mineurs de la manche par transactions signées |
 | GET | `/api/pool/stats` · `/api/pool/miner/:a` | Statistiques du pool · puissance prouvée, part de la manche et paiements reçus d'un mineur |
 | GET | `/api/network/miners` | Mineurs solo actifs et puissance déclarée |
+
+## Offre et détenteurs (format attendu par CoinGecko / CoinMarketCap)
+
+| Méthode | Route | Réponse |
+|---|---|---|
+| GET | `/api/supply/total` | Offre maximale, texte brut (`21000000`) |
+| GET | `/api/supply/circulating` | Offre en circulation, texte brut : créés − brûlés − part du fondateur encore verrouillée |
+| GET | `/api/supply` | Détail JSON : `max`, `minted`, `burned`, `locked`, `circulating` |
+| GET | `/api/richlist?limit=100` | Plus gros soldes, part des NVC créés, pseudo et nom des adresses connues |
