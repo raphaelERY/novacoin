@@ -40,6 +40,8 @@ export interface BlockHeader {
 export interface Block extends BlockHeader {
   hash: string;
   transactions: Transaction[];
+  /** Proof of Authority : signature ed25519 du hash par la clé d'autorité (remplace la preuve de travail). */
+  signature?: string;
 }
 
 export type UnsignedTx = Omit<Transaction, 'hash' | 'signature'>;

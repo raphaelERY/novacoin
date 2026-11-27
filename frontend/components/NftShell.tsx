@@ -35,7 +35,7 @@ export function NftShell({ children }: { children: ReactNode }) {
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
       <footer className="mx-auto max-w-6xl px-4 pb-10 text-xs text-slate-500">
-        Chaque NFT est un jeton unique et numéroté de la blockchain NovaCoin (expérimentale, non auditée). Un NFT n’est pas un placement : sa valeur de revente n’est pas garantie.
+        Chaque NFT est un jeton unique et numéroté de la blockchain NovaCoin (expérimentale, non auditée). Un NFT n’est pas un placement : sa valeur de revente n’est pas garantie. <Link href="/livre-blanc" className="underline">Livre blanc</Link>
       </footer>
     </div>
   );

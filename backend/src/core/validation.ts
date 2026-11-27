@@ -48,6 +48,7 @@ export function assertBlockShape(b: unknown): asserts b is Block {
   if (!x || typeof x !== 'object' || Array.isArray(x)) fail('Bloc malformé');
   for (const k of ['height', 'timestamp', 'difficulty', 'nonce']) if (!isInt(x[k])) fail(`Champ ${k} invalide`);
   for (const k of ['hash', 'previousHash', 'merkleRoot']) if (typeof x[k] !== 'string' || !HEX64.test(x[k] as string)) fail(`Champ ${k} invalide`);
+  if ('signature' in x && (typeof x.signature !== 'string' || !/^[0-9a-f]{128}$/.test(x.signature))) fail('Signature de bloc invalide');
   if (typeof x.miner !== 'string') fail('Mineur invalide');
   if (!Array.isArray(x.transactions)) fail('Transactions manquantes');
   (x.transactions as unknown[]).forEach(assertTxShape);

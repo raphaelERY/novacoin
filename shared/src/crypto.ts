@@ -98,6 +98,13 @@ export function headerPrefix(h: Omit<BlockHeader, 'nonce'>): string {
 
 export const blockHash = (h: BlockHeader) => sha256Hex(headerPrefix(h) + h.nonce);
 
+/** Proof of Authority : signe le hash d'un bloc avec la clé d'autorité. */
+export const signBlockHash = (hash: string, privateKeyHex: string) => bytesToHex(ed25519.sign(hexToBytes(hash), hexToBytes(privateKeyHex)));
+export function verifyBlockSignature(hash: string, signature: string, publicKeyHex: string): boolean {
+  try { return /^[0-9a-f]{128}$/.test(signature) && ed25519.verify(hexToBytes(signature), hexToBytes(hash), hexToBytes(publicKeyHex)); }
+  catch { return false; }
+}
+
 export const MAX_TARGET = 2n ** 256n - 1n;
 export const targetFor = (difficulty: number) => MAX_TARGET / BigInt(difficulty);
 export const meetsTarget = (hashHex: string, difficulty: number) => BigInt('0x' + hashHex) <= targetFor(difficulty);

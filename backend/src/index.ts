@@ -4,6 +4,8 @@ import { createApp } from './api/server';
 import { initAudit } from './security/audit';
 import { Store } from './db/store';
 import { PgMirror } from './db/mirror';
+import { startAuthority } from './mining/authority';
+import { CONFIG, keyPairFromMnemonic, keyPairFromPrivateKey, newMnemonic } from '@nova/shared';
 
 // Charge ../.env (racine du projet) si présent, sans dépendance supplémentaire.
 try { process.loadEnvFile(fileURLToPath(new URL('../../.env', import.meta.url))); } catch { /* pas de .env */ }
@@ -38,9 +40,36 @@ if (mirror) {
   console.log(`[pg] ${blocks.length} blocs restaurés depuis la base permanente`);
 }
 
+// Proof of Authority : sur Render (ou AUTHORITY=1), ce nœud confirme les transactions en signant les blocs.
+// La clé est créée une seule fois puis conservée dans la base permanente : elle ne doit jamais changer.
+let authorityKey: string | undefined;
+let authorityNew = false;
+if (process.env.RENDER === 'true' || process.env.AUTHORITY === '1') {
+  const local = new Store(dbPath);
+  authorityKey = local.kvGet('authority:key');
+  if (!authorityKey) { authorityKey = keyPairFromMnemonic(newMnemonic()).privateKey; local.kvSet('authority:key', authorityKey, false); authorityNew = true; }
+  local.close();
+}
+const peers = (process.env.PEERS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+
+/** PC d'un mineur : récupère la clé publique d'autorité auprès du nœud auquel il se connecte (blocs signés reconnus). */
+async function fetchAuthorityKey(): Promise<string> {
+  for (const p of peers) {
+    try {
+      const u = new URL(p.replace(/^ws/, 'http'));
+      const info = await (await fetch(`${u.origin}/api/info`, { signal: AbortSignal.timeout(90_000) })).json();
+      const k = info?.config?.authorityPublicKey;
+      if (typeof k === 'string' && /^[0-9a-f]{64}$/.test(k)) { console.log(`[autorité] clé publique du réseau récupérée auprès de ${u.host}`); return k; }
+    } catch { /* pair injoignable : on essaie le suivant */ }
+  }
+  return '';
+}
+const authorityPublicKey = authorityKey ? keyPairFromPrivateKey(authorityKey).publicKey : (process.env.AUTHORITY_PUBLIC_KEY ?? (await fetchAuthorityKey()));
+
 const node = new NovaNode({
+  config: { authorityPublicKey },
   dbPath,
-  peers: (process.env.PEERS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+  peers,
 });
 const { server } = createApp(node, {
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
@@ -75,6 +104,7 @@ if (mirror) {
   if (node.chain.chain.length > saved) mirror.save(node.chain.chain.slice(saved)); // genesis ou blocs non encore copiés
   node.chain.on('block', (b) => mirror.save([b]));
   node.store.kvListener = (k, v) => mirror.saveKv(k, v);
+  if (authorityNew) mirror.saveKv('authority:key', authorityKey!);
   node.chain.on('reorg', ({ fork }: { fork: number }) => mirror.save(node.chain.chain.slice(fork)));
 }
 
@@ -88,6 +118,10 @@ server.listen(PORT, HOST, () => {
   console.log(`Hauteur ${node.chain.height}, genesis ${node.chain.chain[0].hash.slice(0, 16)}…`);
   console.log('⚠  Blockchain expérimentale, non auditée : ne pas utiliser avec des fonds réels.');
   // minage automatique au démarrage (hébergeur qui s'endort : sans ça les virements ne seraient jamais confirmés)
+  if (authorityKey) {
+    startAuthority(node, authorityKey, cleanSecret(process.env.SHOP_PAY_TO) ?? CONFIG.premineAddress);
+    console.log(`[autorité] confirmation automatique des transactions active (clé publique ${authorityPublicKey.slice(0, 16)}…)`);
+  }
   if (process.env.MINER_ADDRESS && process.env.RENDER === 'true') {
     console.warn('[miner] MINER_ADDRESS ignorée : le règlement de Render interdit le minage. Minez depuis un PC.');
   } else if (process.env.MINER_ADDRESS) {

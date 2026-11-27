@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowDownToLine, Blocks, Landmark, LayoutDashboard, Pickaxe, Send, Settings, Wallet } from 'lucide-react';
+import { ArrowDownToLine, Blocks, FileText, Landmark, LayoutDashboard, Pickaxe, Send, Settings, Wallet } from 'lucide-react';
 import { useLive } from '@/lib/live';
 import { useWallet } from '@/lib/wallet';
 import { short } from './ui';
@@ -17,6 +17,7 @@ const NAV = [
   { href: '/explorer', label: 'Explorer', icon: Blocks },
   { href: '/settings', label: 'Paramètres', icon: Settings },
   { href: '/banque', label: 'Banque', icon: Landmark },
+  { href: '/livre-blanc', label: 'Livre blanc', icon: FileText },
 ];
 
 function Logo() {
@@ -69,7 +70,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-8 border-t border-white/5 bg-ink-950/90 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-9 border-t border-white/5 bg-ink-950/90 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
         {NAV.map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} className={`flex min-w-0 flex-col items-center gap-1 py-2.5 text-[10px] ${active(href) ? 'text-violet-300' : 'text-slate-500'}`}>
             <Icon className="h-5 w-5" /><span className="w-full truncate text-center">{label}</span>

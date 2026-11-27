@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import {
-  COINBASE, UNIT, blockHash, isValidAddress, meetsTarget, merkleRoot, sha256Hex, txHash,
+  COINBASE, UNIT, blockHash, isValidAddress, meetsTarget, merkleRoot, sha256Hex, txHash, verifyBlockSignature,
   type Block, type ChainConfig, type Transaction,
 } from '@nova/shared';
 import type { Store } from '../db/store';
@@ -113,7 +113,11 @@ export class Blockchain extends EventEmitter {
     if (block.difficulty !== difficulty) err(`difficulté incorrecte (attendue ${difficulty})`);
     if (!isValidAddress(block.miner)) err('adresse du mineur invalide');
     if (blockHash(block) !== block.hash) err('hash incorrect');
-    if (!meetsTarget(block.hash, block.difficulty)) err('preuve de travail insuffisante');
+    if (block.signature !== undefined) {
+      // Proof of Authority : bloc signé par l'autorité du réseau au lieu d'être miné
+      if (!this.cfg.authorityPublicKey) err('validation par autorité non activée sur ce réseau');
+      if (!verifyBlockSignature(block.hash, block.signature, this.cfg.authorityPublicKey)) err('signature d’autorité invalide');
+    } else if (!meetsTarget(block.hash, block.difficulty)) err('preuve de travail insuffisante');
     const txs = block.transactions;
     if (txs.length < 1 || txs.length > this.cfg.maxTxPerBlock + 1) err('nombre de transactions invalide');
     if (merkleRoot(txs.map((t) => t.hash)) !== block.merkleRoot) err('racine de Merkle incorrecte');

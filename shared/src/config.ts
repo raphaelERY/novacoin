@@ -14,6 +14,9 @@ export const CONFIG = {
   premineAmount: 12_600_000,
   /** Adresse publique (nvc…) qui reçoit le premine. Ne jamais mettre de clé privée ici. */
   premineAddress: 'nvc4b6a063fccd5a78e029a59328756c6e00a857f6a51f030b7',
+  /** Clé publique (hex) autorisée à valider des blocs sans minage (Proof of Authority). '' = minage seul.
+   *  Fixée au démarrage par le nœud qui détient la clé d'autorité (voir backend/src/index.ts). */
+  authorityPublicKey: '',
   /** Le premine est bloqué puis libéré par tranches égales : 1/vestingPeriods tous les vestingPeriodDays jours. */
   vestingStart: Date.UTC(2026, 11, 1), // 1er décembre 2026, 00:00 UTC
   vestingPeriods: 0, // 0 = premine entièrement disponible dès le genesis (choix du propriétaire)
