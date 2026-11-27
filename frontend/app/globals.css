@@ -37,3 +37,8 @@ body {
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: #1f2747; border-radius: 8px; }
+
+/* Banque sombre : relevés et RIB s'impriment en noir sur blanc */
+@media print {
+  .bank, .bank * { color: #000 !important; background: transparent !important; border-color: #ccc !important; box-shadow: none !important; }
+}

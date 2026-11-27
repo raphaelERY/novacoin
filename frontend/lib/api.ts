@@ -16,13 +16,15 @@ export function setApiBase(url: string | null) {
   try { if (url) localStorage.setItem(KEY, url.replace(/\/+$/, '')); else localStorage.removeItem(KEY); } catch { /* ignore */ }
 }
 
+let noCookies = false;
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   // la session admin est un cookie HttpOnly : jamais lisible par le JavaScript de la page
   const go = (credentials: RequestCredentials) => fetch(apiBase() + '/api' + path, {
     ...init, credentials, headers: { 'content-type': 'application/json', ...init?.headers },
   });
-  // Nœud sur une autre origine configuré avec CORS '*' : le navigateur refuse toute requête avec cookies → on réessaie sans
-  const res = await go('include').catch(() => go('omit'));
+  // Nœud sur une autre origine configuré avec CORS '*' : le navigateur refuse toute requête avec cookies → on réessaie sans, et on s'en souvient
+  const res = noCookies ? await go('omit') : await go('include').catch(() => { noCookies = true; return go('omit'); });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error ?? `Erreur ${res.status}`);
   return body as T;
