@@ -5,6 +5,7 @@ import { useApi, type AddressInfo } from '@/lib/api';
 import { fr } from '@/lib/bank';
 import { TxList } from '@/components/TxList';
 import { Card, PageHeader } from '@/components/ui';
+import { BurnCounter } from '@/components/BurnCounter';
 
 const DAY = 86_400_000;
 const total = BigInt(CONFIG.premineAmount) * UNIT(CONFIG);
@@ -39,6 +40,7 @@ export function Transparency() {
           Le verrouillage démarre le <strong>{date(CONFIG.vestingStart)}</strong>. Jusque-là, la règle ne bloque encore rien.
         </div>
       )}
+      <BurnCounter />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map(([k, v]) => <Card key={k}><div className="text-xs text-slate-400">{k}</div><div className="mt-1 text-xl font-bold tabular-nums">{v}</div></Card>)}
       </div>

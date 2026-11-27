@@ -4,7 +4,8 @@ import { rateLimit } from 'express-rate-limit';
 import { createServer, request as httpRequest } from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
-import { NAMES_ADDRESS, NAME_RE, buildDirectory, isValidAddress, lockedPremine, normName, type Block } from '@nova/shared';
+import { randomUUID } from 'node:crypto';
+import { NAMES_ADDRESS, NAME_RE, blockHash, buildDirectory, isValidAddress, lockedPremine, normName, type Block } from '@nova/shared';
 import type { NovaNode } from '../node';
 import { ValidationError } from '../core/validation';
 import { createAdmin, type AdminConfig } from '../security/admin';
@@ -242,6 +243,50 @@ export function createApp(node: NovaNode, opts: ServerOptions = {}) {
   });
 
   api.get('/mining', (_req, res) => res.json({ ...node.miner.status(), difficulty: c.nextDifficulty(), reward: c.reward(c.height + 1).toString(), targetBlockTime: node.cfg.targetBlockTime }));
+  // --- Minage à distance (programme téléchargeable) : le nœud donne le travail, le mineur renvoie le nonce trouvé ---
+  const work = new Map<string, Block>(); // gabarits récents, par identifiant
+  const reported = new Map<string, { hashrate: number; threads: number; at: number }>(); // puissance déclarée par chaque mineur
+  api.get('/mining/work', limiter(120), (req, res) => {
+    const address = String(req.query.address ?? '');
+    if (!isValidAddress(address)) return void res.status(400).json({ error: 'Adresse de récompense invalide' });
+    const hr = Number(req.query.hashrate), th = Number(req.query.threads);
+    if (Number.isFinite(hr) && hr >= 0 && hr < 1e12) reported.set(address, { hashrate: Math.round(hr), threads: Number.isSafeInteger(th) && th > 0 && th < 1024 ? th : 0, at: Date.now() });
+    const tpl = node.template(address), id = randomUUID();
+    work.set(id, tpl);
+    if (work.size > 500) work.delete(work.keys().next().value!); // garde les plus récents
+    const { transactions, ...header } = tpl;
+    res.json({ id, header, txCount: transactions.length });
+  });
+  api.post('/mining/submit', limiter(60), (req, res) => {
+    const { id, nonce } = req.body ?? {};
+    const tpl = typeof id === 'string' ? work.get(id) : undefined;
+    if (!tpl) return void res.status(410).json({ error: 'Travail expiré : demandez-en un nouveau' });
+    if (!Number.isSafeInteger(nonce) || nonce < 0) return void res.status(400).json({ error: 'Nonce invalide' });
+    const block = { ...tpl, nonce, hash: '' };
+    block.hash = blockHash(block);
+    try { node.submitBlock(block, 'miner'); }
+    catch (e) { return void res.status(409).json({ error: `Bloc refusé : ${(e as Error).message}` }); }
+    work.delete(id);
+    res.status(201).json({ height: block.height, hash: block.hash, reward: block.transactions[0].amount });
+  });
+  // Suivi d'un mineur : puissance déclarée (dernière minute) et puissance prouvée par les blocs trouvés en 24 h
+  api.get('/mining/address/:address', (req, res) => {
+    const a = req.params.address;
+    if (!isValidAddress(a)) return void res.status(400).json({ error: 'Adresse invalide' });
+    const since = Date.now() - 86_400_000;
+    const blocks = node.store.minedHeights(a, 1000).map((h) => c.getBlock(String(h))!).filter(Boolean)
+      .map((b) => ({ height: b.height, hash: b.hash, timestamp: b.timestamp, difficulty: b.difficulty, reward: b.transactions[0]?.amount ?? '0', signed: !!b.signature }))
+      .filter((b) => !b.signed);
+    const day = blocks.filter((b) => b.timestamp >= since);
+    const r = reported.get(a);
+    res.json({
+      live: r && Date.now() - r.at < 90_000 ? r : null,
+      blocks24h: day.length, provenHashrate: Math.round(day.reduce((s, b) => s + b.difficulty, 0) / 86_400),
+      totalBlocks: blocks.length, totalReward: blocks.reduce((s, b) => s + BigInt(b.reward), 0n).toString(),
+      recent: blocks.slice(0, 10), difficulty: c.nextDifficulty(), targetBlockTime: node.cfg.targetBlockTime,
+    });
+  });
+
   api.post('/mining/start', admin, (req, res) => {
     const { address, threads } = req.body ?? {};
     try { node.miner.start(address, threads === undefined ? undefined : Number(threads)); }

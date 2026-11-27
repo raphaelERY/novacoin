@@ -74,3 +74,11 @@ Les wallets sont créés et les transactions signées **dans le client** : aucun
 
 Réserver un pseudo = virement de 1 unité vers `NAMES_ADDRESS` (adresse sans clé, voir `shared/src/names.ts`) avec le libellé `@nom`.
 L'annuaire est recalculé depuis les blocs : premier arrivé, premier servi, un pseudo par compte. `/api/address/:a` renvoie `name`, `/api/search/@nom` renvoie l'adresse.
+
+## Minage à distance (programme `frontend/public/mineur/nova-miner.mjs`)
+
+| Méthode | Route | Description |
+|---|---|---|
+| GET | `/api/mining/work?address=nvc…&hashrate=&threads=` | En-tête du prochain bloc à miner (`id`, `header`). `hashrate`/`threads` : puissance déclarée, affichée en suivi |
+| POST | `/api/mining/submit` `{ id, nonce }` | Soumet la solution ; le bloc est validé comme tout autre bloc (409 si refusé, 410 si travail expiré) |
+| GET | `/api/mining/address/:a` | Suivi : puissance déclarée (dernière minute), puissance prouvée par les blocs des 24 h, récompenses |

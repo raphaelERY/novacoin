@@ -1,151 +1,61 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Cpu, Gauge, Hash, Pickaxe, Play, Square, Timer, Trophy } from 'lucide-react';
-import { Area, AreaChart, ResponsiveContainer, Tooltip, YAxis } from 'recharts';
-import { formatAmount, isValidAddress } from '@nova/shared';
-import { post, useApi, type MiningStatus } from '@/lib/api';
-import { useLive } from '@/lib/live';
+import { useState } from 'react';
+import { Download, Pickaxe, Terminal } from 'lucide-react';
+import { isValidAddress } from '@nova/shared';
+import { useApi, type Info } from '@/lib/api';
 import { useWallet } from '@/lib/wallet';
-import { Amount, Button, Card, ErrorBox, PageHeader, Stat, formatHashrate, formatNumber, short, timeAgo } from '@/components/ui';
+import { fr } from '@/lib/bank';
+import { Card, PageHeader } from '@/components/ui';
+import { MinerStats } from '@/components/MinerStats';
 
-const dur = (ms: number) => { const s = Math.floor(ms / 1000); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; };
-
-function Core({ running, hashrate }: { running: boolean; hashrate: number }) {
-  return (
-    <div className="relative mx-auto grid h-64 w-64 place-items-center">
-      {[0, 1, 2].map((i) => (
-        <motion.div key={i} className="absolute rounded-full border border-nova-violet/30"
-          style={{ inset: i * 22 }}
-          animate={running ? { rotate: i % 2 ? -360 : 360, borderColor: ['rgba(139,92,246,.3)', 'rgba(59,130,246,.6)', 'rgba(139,92,246,.3)'] } : { rotate: 0 }}
-          transition={{ duration: 6 - i * 1.5, repeat: running ? Infinity : 0, ease: 'linear' }}>
-          <span className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-nova-cyan shadow-[0_0_12px_#22d3ee]" />
-        </motion.div>
-      ))}
-      <motion.div className="grid h-28 w-28 place-items-center rounded-full bg-gradient-to-br from-nova-violet to-nova-blue shadow-[0_0_60px_rgba(139,92,246,.5)]"
-        animate={running ? { scale: [1, 1.08, 1] } : { scale: 1 }} transition={{ duration: 1.2, repeat: running ? Infinity : 0 }}>
-        <div className="text-center">
-          <Pickaxe className="mx-auto h-7 w-7" />
-          <div className="mt-1 text-xs font-semibold">{running ? formatHashrate(hashrate) : 'En pause'}</div>
-        </div>
-      </motion.div>
-    </div>
-  );
-}
+const STEPS = [
+  ['Installez Node.js', 'Version 18 ou plus, depuis nodejs.org (bouton « LTS »). Une seule fois.'],
+  ['Téléchargez les 2 fichiers', 'Le programme et son lanceur, dans le même dossier.'],
+  ['Double-cliquez sur lancer-mineur.bat', 'Un menu s’ouvre : collez l’adresse NVC qui recevra les récompenses (banque → Profil), choisissez le nombre de cœurs, puis « Démarrer ».'],
+  ['Suivez votre puissance', 'En direct ici ou dans la banque, rubrique « Mon minage ». Ctrl+C dans la fenêtre pour arrêter.'],
+];
 
 export default function MiningPage() {
-  const { address } = useWallet();
-  const live = useLive();
-  const initial = useApi<MiningStatus>('/mining');
-  const st = live.mining ? { ...initial.data, ...live.mining } as MiningStatus : initial.data;
-  const [minerAddr, setMinerAddr] = useState('');
-  const [threads, setThreads] = useState(0);
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [history, setHistory] = useState<{ t: number; h: number }[]>([]);
-  const [now, setNow] = useState(Date.now());
-  const lastMined = useRef<string | null>(null);
-  const [flash, setFlash] = useState<string | null>(null);
-
-  // pendant un minage on affiche l'adresse réellement récompensée, sinon celle du wallet local
-  useEffect(() => { const a = st?.running ? st.address : address; if (!minerAddr && a) setMinerAddr(a); }, [address, st?.address, st?.running, minerAddr]);
-  useEffect(() => { if (!threads && st?.maxThreads) setThreads(st.threads || Math.max(1, Math.floor(st.maxThreads / 2))); }, [st?.maxThreads, st?.threads, threads]);
-  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
-  useEffect(() => { if (live.mining?.running) setHistory((h) => [...h.slice(-59), { t: Date.now(), h: live.mining!.hashrate }]); }, [live.mining]);
-  useEffect(() => {
-    const top = st?.mined[0]?.hash;
-    if (top && lastMined.current && top !== lastMined.current) { setFlash(top); setTimeout(() => setFlash(null), 3000); }
-    if (top) lastMined.current = top;
-  }, [st?.mined]);
-
-  const toggle = async () => {
-    setBusy(true); setErr('');
-    try {
-      if (st?.running) await post('/mining/stop', {});
-      else {
-        if (!isValidAddress(minerAddr.trim())) throw new Error('Adresse de récompense invalide');
-        await post('/mining/start', { address: minerAddr.trim(), threads });
-        setHistory([]);
-      }
-      await initial.reload();
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
-  };
-
-  const running = !!st?.running;
-  const diff = st?.currentJob?.difficulty ?? st?.difficulty ?? 0;
-  const eta = running && st!.hashrate > 0 ? diff / st!.hashrate : null;
-
+  const w = useWallet();
+  const info = useApi<Info>('/info');
+  const [typed, setTyped] = useState('');
+  const address = isValidAddress(typed.trim()) ? typed.trim() : w.address;
   return (
-    <div>
-      <PageHeader title="Minage Proof of Work" subtitle="SHA-256 sur Worker Threads — vraie recherche de nonce sur ce nœud" />
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-        <Card className="relative overflow-hidden">
-          <AnimatePresence>
-            {flash && (
-              <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="absolute inset-x-4 top-4 z-10 flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/15 p-3 text-sm text-emerald-200">
-                <Trophy className="h-4 w-4" /> Bloc trouvé ! <span className="font-mono">{short(flash, 8)}</span>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          <Core running={running} hashrate={st?.hashrate ?? 0} />
-          <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat icon={<Gauge className="h-3.5 w-3.5" />} label="Difficulté" value={formatNumber(diff)} />
-            <Stat icon={<Hash className="h-3.5 w-3.5" />} label="Hashes" value={formatNumber(st?.totalHashes ?? 0)} />
-            <Stat icon={<Timer className="h-3.5 w-3.5" />} label="Bloc en cours" value={st?.currentJob ? dur(now - st.currentJob.startedAt) : '—'} hint={eta ? `~${dur(eta * 1000)} estimé` : undefined} />
-            <Stat icon={<Trophy className="h-3.5 w-3.5" />} label="Récompense" value={st?.reward ? `${formatAmount(st.reward)} NVC` : '—'} hint="+ frais" />
-          </div>
-          {running && st?.currentJob && (
-            <p className="mt-3 text-center text-xs text-slate-400">Recherche du bloc #{st.currentJob.height} avec {st.currentJob.txCount} transaction(s) · {st.threads} thread(s) · depuis {timeAgo(st.startedAt!)}</p>
-          )}
-          <div className="mt-4 h-28">
-            {history.length > 1 && (
-              <ResponsiveContainer>
-                <AreaChart data={history}>
-                  <defs><linearGradient id="hr" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#22d3ee" stopOpacity={0.4} /><stop offset="100%" stopColor="#22d3ee" stopOpacity={0} /></linearGradient></defs>
-                  <YAxis hide domain={[0, 'auto']} />
-                  <Tooltip formatter={(v) => formatHashrate(Number(v))} labelFormatter={() => ''} contentStyle={{ background: '#0a0e1c', border: '1px solid rgba(255,255,255,.08)', borderRadius: 12, fontSize: 12 }} />
-                  <Area type="monotone" dataKey="h" stroke="#22d3ee" strokeWidth={2} fill="url(#hr)" isAnimationActive={false} />
-                </AreaChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </Card>
-
-        <div className="space-y-4">
-          <Card>
-            <div className="space-y-4">
-              <div><label className="label">Adresse de récompense</label>
-                <input className="input font-mono text-xs" value={minerAddr} onChange={(e) => setMinerAddr(e.target.value)} disabled={running} placeholder="nvc…" />
-                {!address && <p className="mt-1 text-xs text-slate-500"><Link href="/wallet" className="text-violet-300 underline">Créez un wallet</Link> pour recevoir vos récompenses.</p>}
-              </div>
-              <div>
-                <label className="label flex items-center justify-between"><span className="flex items-center gap-1"><Cpu className="h-3.5 w-3.5" />Threads</span><span className="text-white">{threads} / {st?.maxThreads ?? '…'}</span></label>
-                <input type="range" min={1} max={st?.maxThreads ?? 1} value={threads || 1} disabled={running} onChange={(e) => setThreads(Number(e.target.value))} className="w-full accent-violet-500" />
-              </div>
-              {err && <ErrorBox>{err}</ErrorBox>}
-              <Button className="w-full py-3" variant={running ? 'danger' : 'primary'} loading={busy} onClick={toggle}>
-                {running ? <><Square className="h-4 w-4" />Arrêter le minage</> : <><Play className="h-4 w-4" />Démarrer le minage</>}
-              </Button>
-              <p className="text-xs text-slate-500">Temps cible : {st?.targetBlockTime ?? 60}s par bloc. La difficulté se réajuste à chaque bloc.</p>
-            </div>
-          </Card>
-          <Card>
-            <h3 className="mb-2 text-sm font-semibold text-slate-300">Blocs minés (session)</h3>
-            {st?.mined.length ? (
-              <ul className="max-h-80 divide-y divide-white/5 overflow-auto">
-                {st.mined.map((m) => (
-                  <li key={m.hash} className="flex items-center justify-between py-2.5 text-sm">
-                    <div><Link href={`/explorer/block/${m.height}`} className="font-semibold text-blue-300 hover:underline">#{m.height}</Link>
-                      <div className="text-xs text-slate-500">{dur(m.durationMs)} · {m.txCount} tx · {timeAgo(m.timestamp)}</div></div>
-                    <Amount units={m.reward} className="text-emerald-300" />
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="py-6 text-center text-sm text-slate-500">Aucun bloc miné pour l’instant</p>}
-          </Card>
+    <div className="space-y-5">
+      <PageHeader title="Minage" subtitle="Minez des NVC avec la puissance de calcul de votre ordinateur" />
+      <Card className="space-y-5">
+        <div className="flex items-start gap-3">
+          <Pickaxe className="mt-1 h-6 w-6 shrink-0 text-violet-300" />
+          <p className="text-sm text-slate-300">
+            Le minage se fait sur <strong>votre ordinateur</strong>, pas sur le site : le programme demande le prochain bloc au réseau, cherche la solution, et chaque bloc trouvé
+            rapporte <strong>{info.data ? fr(info.data.reward, 2) : '…'} NVC</strong> à l’adresse choisie. La difficulté s’ajuste pour qu’un bloc soit trouvé environ toutes les minutes par l’ensemble des mineurs.
+          </p>
         </div>
-      </div>
+        <div className="flex flex-wrap gap-3">
+          <a href="/mineur/lancer-mineur.bat" download className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-nova-violet to-nova-blue px-5 py-3 text-sm font-semibold"><Download className="h-4 w-4" />lancer-mineur.bat (Windows)</a>
+          <a href="/mineur/nova-miner.mjs" download className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold hover:bg-white/5"><Download className="h-4 w-4" />nova-miner.mjs (le programme)</a>
+        </div>
+        <ol className="grid gap-3 sm:grid-cols-2">
+          {STEPS.map(([t, d], i) => (
+            <li key={t} className="rounded-xl border border-white/10 p-4">
+              <div className="text-xs font-semibold text-violet-300">Étape {i + 1}</div>
+              <div className="mt-1 font-semibold">{t}</div>
+              <p className="mt-1 text-sm text-slate-400">{d}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="flex items-start gap-2 text-xs text-slate-500"><Terminal className="mt-0.5 h-3.5 w-3.5 shrink-0" />Mac ou Linux : ouvrez un terminal dans le dossier et tapez « node nova-miner.mjs ». Le code est lisible en entier dans le fichier, sans dépendance.</p>
+      </Card>
+
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><h2 className="font-semibold">Suivre un mineur</h2><p className="text-xs text-slate-400 break-all">{address ?? 'Collez une adresse NVC ou ouvrez votre wallet.'}</p></div>
+          <input className="input max-w-md font-mono text-xs" placeholder="Autre adresse nvc… (facultatif)" value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Adresse à suivre" />
+        </div>
+        {address && <MinerStats address={address} />}
+      </Card>
+
+      <p className="text-xs text-slate-500">Le minage consomme de l’électricité et fait chauffer l’ordinateur. Les NVC n’ont pas de cours en euros : minez pour participer au réseau, pas pour gagner de l’argent.</p>
     </div>
   );
 }

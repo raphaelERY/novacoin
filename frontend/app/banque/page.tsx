@@ -10,6 +10,8 @@ import { useWallet } from '@/lib/wallet';
 import { delta, describe, fr, loadStatement, useBeneficiaries, useHolder, type Operation } from '@/lib/bank';
 import { BCard, Money } from '@/components/bank';
 import { NovaStats } from '@/components/NovaStats';
+import { MinerStats } from '@/components/MinerStats';
+import { BurnCounter } from '@/components/BurnCounter';
 
 const DAY = 86_400_000;
 const RANGES = { '1J': [DAY, 'aujourd’hui'], '1S': [7 * DAY, 'cette semaine'], '1M': [30 * DAY, 'ce mois-ci'], '1A': [365 * DAY, 'cette année'] } as const;
@@ -177,7 +179,17 @@ export default function Accounts() {
         </BCard>
       </motion.section>
 
-      <motion.section {...fade(5)} aria-label="Le NVC en chiffres"><NovaStats /></motion.section>
+      <motion.section {...fade(5)}>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-medium text-neutral-400">Mon minage</h2>
+          <Link href="/mining" className="text-sm text-white hover:underline">Télécharger le mineur</Link>
+        </div>
+        <BCard><MinerStats address={me} compact /></BCard>
+      </motion.section>
+
+      <motion.section {...fade(6)} aria-label="NVC brûlés"><BurnCounter /></motion.section>
+
+      <motion.section {...fade(7)} aria-label="Le NVC en chiffres"><NovaStats /></motion.section>
     </div>
   );
 }
