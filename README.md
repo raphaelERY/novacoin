@@ -20,6 +20,8 @@ npm run dev
 
 - Interface : http://localhost:3000
 - **Banque en ligne** : http://localhost:3000/banque (comptes, virements avec libellé, bénéficiaires, relevés CSV/PDF, RIB)
+- **Pseudos** : `@lea` au lieu de `nvc…` (Banque → RIB → Choisir mon pseudo) ; liens et QR de paiement pré-remplis
+- **Transparence** : http://localhost:3000/transparence (part du créateur verrouillée, en direct)
 - API du nœud : http://localhost:4000/api
 - P2P : `ws://localhost:4000/p2p`
 

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowDownToLine, Blocks, FileText, Landmark, LayoutDashboard, Pickaxe, Send, Settings, Wallet } from 'lucide-react';
+import { ArrowDownToLine, Blocks, Eye, FileText, Landmark, LayoutDashboard, Pickaxe, Send, Settings, Wallet } from 'lucide-react';
 import { useLive } from '@/lib/live';
 import { useWallet } from '@/lib/wallet';
 import { short } from './ui';
@@ -18,6 +18,7 @@ const NAV = [
   { href: '/settings', label: 'Paramètres', icon: Settings },
   { href: '/banque', label: 'Banque', icon: Landmark },
   { href: '/livre-blanc', label: 'Livre blanc', icon: FileText },
+  { href: '/transparence', label: 'Transparence', icon: Eye },
 ];
 
 function Logo() {

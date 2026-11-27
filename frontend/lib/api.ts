@@ -18,9 +18,11 @@ export function setApiBase(url: string | null) {
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   // la session admin est un cookie HttpOnly : jamais lisible par le JavaScript de la page
-  const res = await fetch(apiBase() + '/api' + path, {
-    ...init, credentials: 'include', headers: { 'content-type': 'application/json', ...init?.headers },
+  const go = (credentials: RequestCredentials) => fetch(apiBase() + '/api' + path, {
+    ...init, credentials, headers: { 'content-type': 'application/json', ...init?.headers },
   });
+  // Nœud sur une autre origine configuré avec CORS '*' : le navigateur refuse toute requête avec cookies → on réessaie sans
+  const res = await go('include').catch(() => go('omit'));
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error ?? `Erreur ${res.status}`);
   return body as T;
@@ -59,7 +61,7 @@ export interface BlockSummary { height: number; hash: string; previousHash: stri
 export interface BlockDetail extends BlockSummary { merkleRoot: string; transactions: Transaction[]; confirmations: number; size: number }
 export interface TxView extends Transaction { status: 'pending' | 'confirmed'; blockHeight?: number; blockHash?: string; confirmations?: number }
 export interface AddressInfo {
-  address: string; balance: string; spendable: string; locked: string; pendingIn: string; pendingOut: string; nonce: number; nextNonce: number;
+  address: string; name: string | null; balance: string; spendable: string; locked: string; pendingIn: string; pendingOut: string; nonce: number; nextNonce: number;
   txCount: number; minedBlocks: number; pending: TxView[]; transactions: TxView[];
 }
 export interface MinedRecord { height: number; hash: string; reward: string; timestamp: number; durationMs: number; txCount: number }

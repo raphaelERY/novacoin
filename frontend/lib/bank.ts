@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { formatAmount } from '@nova/shared';
-import { api, type AddressInfo, type TxView } from './api';
+import { NAME_RE, formatAmount, normName } from '@nova/shared';
+import { api, useApi, type AddressInfo, type TxView } from './api';
 
 // --- Bénéficiaires & titulaire : stockés sur l'appareil (aucune donnée perso envoyée au nœud) ---
 export interface Beneficiary { name: string; address: string }
@@ -89,4 +89,14 @@ export function download(name: string, content: string, type = 'text/csv;charset
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/** Résout « @pseudo » en adresse via l'annuaire de la blockchain ; une adresse nvc… est rendue telle quelle. */
+export function useResolved(input: string) {
+  const v = input.trim(), isName = v.startsWith('@'), n = normName(v), ok = NAME_RE.test(n);
+  const { data, error } = useApi<{ name: string; address: string }>(isName && ok ? `/names/${n}` : null);
+  if (!isName) return { address: v, name: null as string | null, error: '' };
+  if (!ok) return { address: '', name: n, error: 'Pseudo invalide (3 à 20 caractères : a-z, 0-9, _)' };
+  const hit = data?.name === n; // ignore la réponse d'un pseudo tapé juste avant
+  return { address: hit ? data!.address : '', name: n, error: hit ? '' : (error ?? '') };
 }

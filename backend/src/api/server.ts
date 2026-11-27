@@ -4,7 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { createServer, request as httpRequest } from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
-import { isValidAddress, lockedPremine, type Block } from '@nova/shared';
+import { NAMES_ADDRESS, NAME_RE, buildDirectory, isValidAddress, lockedPremine, normName, type Block } from '@nova/shared';
 import type { NovaNode } from '../node';
 import { ValidationError } from '../core/validation';
 import { createAdmin, type AdminConfig } from '../security/admin';
@@ -100,6 +100,20 @@ export function createApp(node: NovaNode, opts: ServerOptions = {}) {
     if (!n) return void res.status(404).json({ error: 'NFT introuvable' });
     const history = node.store.nftHistory(n.id);
     res.json({ ...n, history });
+  });
+
+  // Annuaire des pseudos, recalculé seulement quand la pointe de la chaîne change
+  let dir = { tip: '', ...buildDirectory([]) };
+  const directory = () => {
+    if (dir.tip !== c.tip.hash) dir = { tip: c.tip.hash, ...buildDirectory(node.store.txsTo(NAMES_ADDRESS)) };
+    return dir;
+  };
+  api.get('/names/:name', (req, res) => {
+    const name = normName(req.params.name);
+    if (!NAME_RE.test(name)) return void res.status(400).json({ error: 'Pseudo invalide : 3 à 20 caractères parmi a-z, 0-9 et _' });
+    const address = directory().byName.get(name);
+    if (!address) return void res.status(404).json({ error: `@${name} n’est attribué à aucun compte`, available: true });
+    res.json({ name, address });
   });
 
   api.get('/info', (_req, res) => {
@@ -207,7 +221,7 @@ export function createApp(node: NovaNode, opts: ServerOptions = {}) {
     const balance = c.state.balance(a);
     const locked = a === node.cfg.premineAddress ? lockedPremine(node.cfg, Date.now()) : 0n;
     res.json({
-      address: a, balance: balance.toString(), spendable: (balance - outgoing - locked > 0n ? balance - outgoing - locked : 0n).toString(), locked: locked.toString(), pendingIn: incoming.toString(),
+      address: a, name: directory().byAddr.get(a) ?? null, balance: balance.toString(), spendable: (balance - outgoing - locked > 0n ? balance - outgoing - locked : 0n).toString(), locked: locked.toString(), pendingIn: incoming.toString(),
       pendingOut: outgoing.toString(), nonce: c.state.nonce(a), nextNonce: node.mempool.nextNonce(a, c.state),
       txCount: node.store.countTxsByAddress(a), minedBlocks: node.store.minedHeights(a, 1e9).length,
       pending: pending.map((t) => ({ ...t, status: 'pending' })),
@@ -217,6 +231,10 @@ export function createApp(node: NovaNode, opts: ServerOptions = {}) {
 
   api.get('/search/:q', (req, res) => {
     const q = req.params.q.trim().toLowerCase();
+    if (q.startsWith('@')) {
+      const a = directory().byName.get(normName(q));
+      return void (a ? res.json({ type: 'address', id: a }) : res.status(404).json({ error: `Pseudo ${q} inconnu` }));
+    }
     if (isValidAddress(q)) return void res.json({ type: 'address', id: q });
     if (c.getBlock(q)) return void res.json({ type: 'block', id: String(c.getBlock(q)!.height) });
     if (node.mempool.txs.has(q) || node.store.getTx(q)) return void res.json({ type: 'tx', id: q });

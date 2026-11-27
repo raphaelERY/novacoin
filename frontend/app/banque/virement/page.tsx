@@ -5,7 +5,7 @@ import { CheckCircle2, Clock } from 'lucide-react';
 import { isValidAddress, parseAmount, signTransaction } from '@nova/shared';
 import { api, post, useApi, type AddressInfo, type Info, type TxView } from '@/lib/api';
 import { useWallet } from '@/lib/wallet';
-import { fr, useBeneficiaries } from '@/lib/bank';
+import { fr, useBeneficiaries, useResolved } from '@/lib/bank';
 import { BButton, BCard, BError, Money, bInput, bLabel } from '@/components/bank';
 
 function Receipt({ hash, onNew }: { hash: string; onNew: () => void }) {
@@ -15,7 +15,7 @@ function Receipt({ hash, onNew }: { hash: string; onNew: () => void }) {
     <BCard className="mx-auto max-w-lg text-center">
       {done ? <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-500" /> : <Clock className="mx-auto h-14 w-14 animate-pulse text-amber-500" />}
       <h1 className="mt-3 text-xl font-bold">{done ? 'Virement effectué' : 'Virement en cours de traitement'}</h1>
-      <p className="mt-1 text-sm text-slate-500">{done ? `Confirmé dans le bloc #${t?.blockHeight}.` : 'Il sera confirmé au prochain bloc miné (environ 1 minute).'}</p>
+      <p className="mt-1 text-sm text-slate-500">{done ? `Confirmé dans le bloc #${t?.blockHeight}.` : 'Il sera confirmé dans quelques secondes.'}</p>
       {t && (
         <dl className="mt-5 space-y-2 rounded-xl bg-slate-50 p-4 text-left text-sm">
           <div className="flex justify-between gap-4"><dt className="text-slate-500">Montant</dt><dd className="font-semibold"><Money units={t.amount} /></dd></div>
@@ -49,16 +49,23 @@ export default function Transfer() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
 
-  // pré-remplissage depuis Bénéficiaires (?to=nvc…)
-  useEffect(() => { const q = new URLSearchParams(location.search).get('to'); if (q) setTo(q); }, []);
+  // pré-remplissage depuis Bénéficiaires ou un lien de paiement (?to=nvc…|@pseudo&amount=…&memo=…)
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (q.get('to')) setTo(q.get('to')!);
+    if (q.get('amount')) setAmount(q.get('amount')!.slice(0, 30));
+    if (q.get('memo')) setMemo(q.get('memo')!.slice(0, 140));
+  }, []);
 
   const parse = (s: string, d: bigint) => { try { return s ? parseAmount(s) : d; } catch { return -1n; } };
   const amountU = parse(amount, 0n), feeU = parse(fee, minFee);
   const spendable = BigInt(me.data?.spendable ?? '0');
-  const dest = to.trim();
+  const who = useResolved(to);
+  const dest = who.address;
   const known = ben.find((b) => b.address === dest);
 
   const check = () => {
+    if (who.name && !dest) return who.error || `Pseudo @${who.name} introuvable`;
     if (!isValidAddress(dest)) return 'Numéro de compte du bénéficiaire invalide';
     if (dest === kp.address) return 'Vous ne pouvez pas faire un virement vers votre propre compte';
     if (amountU <= 0n) return 'Montant invalide';
@@ -97,8 +104,10 @@ export default function Transfer() {
                 {ben.map((b) => <option key={b.address} value={b.address}>{b.name}</option>)}
               </select>
             )}
-            <input id="to" className={`${bInput} font-mono`} placeholder="Numéro de compte nvc…" value={to} onChange={(e) => setTo(e.target.value)} autoComplete="off" />
+            <input id="to" className={`${bInput} font-mono`} placeholder="@pseudo ou numéro de compte nvc…" value={to} onChange={(e) => setTo(e.target.value)} autoComplete="off" />
             {known && <p className="mt-1 text-xs text-emerald-700">Bénéficiaire : {known.name}</p>}
+            {who.name && dest && <p className="mt-1 break-all text-xs text-emerald-700">@{who.name} → <span className="font-mono">{dest}</span></p>}
+            {who.name && !dest && who.error && <p className="mt-1 text-xs text-rose-600">{who.error}</p>}
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div><label htmlFor="amount" className={bLabel}>Montant (NVC)</label><input id="amount" className={bInput} inputMode="decimal" placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
@@ -122,7 +131,7 @@ export default function Transfer() {
           <div role="dialog" aria-modal="true" aria-labelledby="confirm-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <h2 id="confirm-title" className="text-lg font-bold">Confirmer le virement</h2>
             <dl className="mt-4 space-y-2 text-sm">
-              <div className="flex justify-between gap-4"><dt className="text-slate-500">Bénéficiaire</dt><dd className="text-right">{known?.name ?? saveAs.trim() ?? ''} <span className="block break-all font-mono text-xs text-slate-500">{dest}</span></dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-slate-500">Bénéficiaire</dt><dd className="text-right">{known?.name ?? (saveAs.trim() || (who.name ? `@${who.name}` : ''))} <span className="block break-all font-mono text-xs text-slate-500">{dest}</span></dd></div>
               <div className="flex justify-between"><dt className="text-slate-500">Montant</dt><dd className="font-semibold"><Money units={amountU} /></dd></div>
               <div className="flex justify-between"><dt className="text-slate-500">Frais</dt><dd><Money units={feeU} /></dd></div>
               {memo.trim() && <div className="flex justify-between gap-4"><dt className="text-slate-500">Libellé</dt><dd className="text-right">{memo.trim()}</dd></div>}

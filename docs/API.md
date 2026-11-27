@@ -65,3 +65,12 @@ Les wallets sont créés et les transactions signées **dans le client** : aucun
 
 Événements poussés : `{type:"block", height, hash, origin}`, `{type:"tx", hash}`, `{type:"reorg", height}`,
 `{type:"mining", status}` (chaque seconde pendant le minage).
+
+## Pseudos
+
+| Méthode | Route | Description |
+|---|---|---|
+| GET | `/api/names/:nom` | Adresse liée à `@nom` (404 si libre, 400 si format invalide) |
+
+Réserver un pseudo = virement de 1 unité vers `NAMES_ADDRESS` (adresse sans clé, voir `shared/src/names.ts`) avec le libellé `@nom`.
+L'annuaire est recalculé depuis les blocs : premier arrivé, premier servi, un pseudo par compte. `/api/address/:a` renvoie `name`, `/api/search/@nom` renvoie l'adresse.

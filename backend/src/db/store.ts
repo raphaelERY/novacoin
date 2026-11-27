@@ -100,6 +100,11 @@ export class Store {
     return out;
   }
 
+  /** Transactions confirmées reçues par une adresse, de la plus ancienne à la plus récente (annuaire des pseudos). */
+  txsTo(addr: string): TxRow[] {
+    return this.rows('SELECT * FROM txs WHERE to_addr = ? ORDER BY block_height, idx', addr);
+  }
+
   /** Historique d'un NFT (création puis transferts), du plus ancien au plus récent. */
   nftHistory(id: string): TxRow[] {
     return this.rows("SELECT * FROM txs WHERE json_extract(data, '$.nft.id') = ? ORDER BY block_height, idx", id);

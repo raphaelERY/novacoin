@@ -5,3 +5,4 @@ export * from './amount';
 export * from './vesting';
 export * from './vault';
 export * from './password';
+export * from './names';
