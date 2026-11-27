@@ -21,6 +21,8 @@ npm run dev
 - Interface : http://localhost:3000
 - **Banque en ligne** : http://localhost:3000/banque (comptes, virements avec libellé, bénéficiaires, relevés CSV/PDF, RIB)
 - **Pseudos** : `@lea` au lieu de `nvc…` (Banque → RIB → Choisir mon pseudo) ; liens et QR de paiement pré-remplis
+- **Réseau** : http://localhost:3000/reseau · **Kit de marque** : /marque · **Bug bounty** : /bug-bounty
+- **Nœud à télécharger** : `npm run build:node` → `frontend/public/noeud/nova-node.mjs` (un seul fichier) + `lancer-noeud.bat`
 - **Minage** : http://localhost:3000/mining → programme à télécharger (`lancer-mineur.bat`), suivi dans la banque
 - **Transparence** : http://localhost:3000/transparence (part du créateur verrouillée, en direct)
 - API du nœud : http://localhost:4000/api

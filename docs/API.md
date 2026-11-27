@@ -82,3 +82,12 @@ L'annuaire est recalculé depuis les blocs : premier arrivé, premier servi, un 
 | GET | `/api/mining/work?address=nvc…&hashrate=&threads=` | En-tête du prochain bloc à miner (`id`, `header`). `hashrate`/`threads` : puissance déclarée, affichée en suivi |
 | POST | `/api/mining/submit` `{ id, nonce }` | Soumet la solution ; le bloc est validé comme tout autre bloc (409 si refusé, 410 si travail expiré) |
 | GET | `/api/mining/address/:a` | Suivi : puissance déclarée (dernière minute), puissance prouvée par les blocs des 24 h, récompenses |
+
+## Pool de minage (nœud d'autorité)
+
+| Méthode | Route | Description |
+|---|---|---|
+| GET | `/api/pool/work?address=nvc…` | Travail du pool : en-tête (récompense au pool) + `shareDifficulty` (16× plus facile qu'un bloc) |
+| POST | `/api/pool/submit` `{ id, nonce }` | Une part ; si c'est aussi un bloc, la récompense (−1 %) est répartie entre les mineurs de la manche par transactions signées |
+| GET | `/api/pool/stats` · `/api/pool/miner/:a` | Statistiques du pool · puissance prouvée, part de la manche et paiements reçus d'un mineur |
+| GET | `/api/network/miners` | Mineurs solo actifs et puissance déclarée |

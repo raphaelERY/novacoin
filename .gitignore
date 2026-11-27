@@ -7,3 +7,4 @@ data/
 next-env.d.ts
 *.tsbuildinfo
 frontend/AGENTS.md
+frontend/public/noeud/nova-node.mjs

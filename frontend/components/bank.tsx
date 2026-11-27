@@ -160,7 +160,7 @@ export function BankShell({ children }: { children: ReactNode }) {
         </nav>
       )}
       <footer className="mx-auto max-w-3xl px-4 pb-28 text-xs text-neutral-600 sm:pb-8 print:hidden">
-        NovaCoin est une blockchain expérimentale non auditée. Les NVC ne sont pas une monnaie légale et ne sont couverts par aucune garantie des dépôts. <Link href="/livre-blanc" className="underline">Livre blanc</Link> · <Link href="/transparence" className="underline">Transparence</Link>
+        NovaCoin est une blockchain expérimentale non auditée. Les NVC ne sont pas une monnaie légale et ne sont couverts par aucune garantie des dépôts. <Link href="/livre-blanc" className="underline">Livre blanc</Link> · <Link href="/transparence" className="underline">Transparence</Link> · <Link href="/reseau" className="underline">Réseau</Link> · <Link href="/bug-bounty" className="underline">Bug bounty</Link>
       </footer>
     </div>
   );

@@ -44,23 +44,31 @@ if (mirror) {
 // La clé est créée une seule fois puis conservée dans la base permanente : elle ne doit jamais changer.
 let authorityKey: string | undefined;
 let authorityNew = false;
+let poolKey: string | undefined;
+let poolNew = false;
 if (process.env.RENDER === 'true' || process.env.AUTHORITY === '1') {
   const local = new Store(dbPath);
   authorityKey = local.kvGet('authority:key');
   if (!authorityKey) { authorityKey = keyPairFromMnemonic(newMnemonic()).privateKey; local.kvSet('authority:key', authorityKey, false); authorityNew = true; }
+  poolKey = local.kvGet('pool:key'); // portefeuille du pool de minage, créé une seule fois
+  if (!poolKey) { poolKey = keyPairFromMnemonic(newMnemonic()).privateKey; local.kvSet('pool:key', poolKey, false); poolNew = true; }
   local.close();
 }
 const peers = (process.env.PEERS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 
 /** PC d'un mineur : récupère la clé publique d'autorité auprès du nœud auquel il se connecte (blocs signés reconnus). */
 async function fetchAuthorityKey(): Promise<string> {
-  for (const p of peers) {
+  // le pair peut être en train de démarrer (Render endormi) : on réessaie pendant ~3 min avant d'abandonner
+  for (let attempt = 0; attempt < 36 && peers.length; attempt++) {
+    if (attempt) { if (attempt === 1) console.log('[autorité] pair injoignable, nouvel essai toutes les 5 s…'); await new Promise((r) => setTimeout(r, 5000)); }
+    for (const p of peers) {
     try {
       const u = new URL(p.replace(/^ws/, 'http'));
       const info = await (await fetch(`${u.origin}/api/info`, { signal: AbortSignal.timeout(90_000) })).json();
       const k = info?.config?.authorityPublicKey;
       if (typeof k === 'string' && /^[0-9a-f]{64}$/.test(k)) { console.log(`[autorité] clé publique du réseau récupérée auprès de ${u.host}`); return k; }
     } catch { /* pair injoignable : on essaie le suivant */ }
+    }
   }
   return '';
 }
@@ -72,6 +80,7 @@ const node = new NovaNode({
   peers,
 });
 const { server } = createApp(node, {
+  poolKey,
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
   rateLimitPerMin: Number(process.env.RATE_LIMIT_PER_MIN ?? 600),
   txPerMin: Number(process.env.TX_PER_MIN ?? 30),
@@ -105,6 +114,7 @@ if (mirror) {
   node.chain.on('block', (b) => mirror.save([b]));
   node.store.kvListener = (k, v) => mirror.saveKv(k, v);
   if (authorityNew) mirror.saveKv('authority:key', authorityKey!);
+  if (poolNew) mirror.saveKv('pool:key', poolKey!);
   node.chain.on('reorg', ({ fork }: { fork: number }) => mirror.save(node.chain.chain.slice(fork)));
 }
 

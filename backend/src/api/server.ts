@@ -11,6 +11,7 @@ import { ValidationError } from '../core/validation';
 import { createAdmin, type AdminConfig } from '../security/admin';
 import { audit } from '../security/audit';
 import { createShop, type ShopConfig } from '../shop/shop';
+import { createPool } from '../mining/pool';
 
 export interface ServerOptions {
   corsOrigin?: string;
@@ -18,6 +19,8 @@ export interface ServerOptions {
   /** Transactions soumises max par minute et par IP. */
   txPerMin?: number;
   admin?: AdminConfig;
+  /** Clé privée du pool de minage (active /api/pool/*). */
+  poolKey?: string;
   /** true derrière un reverse proxy local (Caddy) : l'IP client est lue dans X-Forwarded-For. */
   trustProxy?: boolean | number;
   /** Si défini (ex. http://127.0.0.1:3000), tout ce qui n'est pas /api, /ws ou /p2p est transmis au site :
@@ -243,6 +246,8 @@ export function createApp(node: NovaNode, opts: ServerOptions = {}) {
   });
 
   api.get('/mining', (_req, res) => res.json({ ...node.miner.status(), difficulty: c.nextDifficulty(), reward: c.reward(c.height + 1).toString(), targetBlockTime: node.cfg.targetBlockTime }));
+  if (opts.poolKey) api.use('/pool', createPool(node, opts.poolKey, limiter));
+
   // --- Minage à distance (programme téléchargeable) : le nœud donne le travail, le mineur renvoie le nonce trouvé ---
   const work = new Map<string, Block>(); // gabarits récents, par identifiant
   const reported = new Map<string, { hashrate: number; threads: number; at: number }>(); // puissance déclarée par chaque mineur
@@ -268,6 +273,11 @@ export function createApp(node: NovaNode, opts: ServerOptions = {}) {
     catch (e) { return void res.status(409).json({ error: `Bloc refusé : ${(e as Error).message}` }); }
     work.delete(id);
     res.status(201).json({ height: block.height, hash: block.hash, reward: block.transactions[0].amount });
+  });
+  // Mineurs solo actifs (puissance déclarée dans les 90 dernières secondes)
+  api.get('/network/miners', (_req, res) => {
+    const now = Date.now(), live = [...reported.values()].filter((r) => now - r.at < 90_000);
+    res.json({ solo: live.length, soloHashrate: live.reduce((s, r) => s + r.hashrate, 0) });
   });
   // Suivi d'un mineur : puissance déclarée (dernière minute) et puissance prouvée par les blocs trouvés en 24 h
   api.get('/mining/address/:address', (req, res) => {

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 220" role="img" aria-label="NovaCoin">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs>
+  <circle cx="110" cy="110" r="96" fill="url(#g)"/>
+  <path d="M78 148V72h11l42 54V72h11v76h-11L89 94v54z" fill="#fff"/>
+  <text x="240" y="138" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="92" font-weight="700" letter-spacing="-2" fill="#8b5cf6">Nova<tspan fill="#3b82f6">Coin</tspan></text>
+</svg>

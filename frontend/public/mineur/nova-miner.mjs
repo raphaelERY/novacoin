@@ -42,13 +42,14 @@ if (!isMainThread) {
   const targetHex = (d) => (MAX / BigInt(d)).toString(16).padStart(64, '0');
 
   const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const conf = { node: DEFAULT_NODE, threads: Math.max(1, availableParallelism() - 1), ...load() };
+  const conf = { node: DEFAULT_NODE, threads: Math.max(1, availableParallelism() - 1), mode: 'pool', ...load() };
   console.log('\n  N O V A   —   Mineur NovaCoin (NVC)\n  ─────────────────────────────────────');
   for (;;) {
-    console.log(`\n  Adresse de récompense : ${conf.address ?? '(aucune)'}\n  Cœurs utilisés        : ${conf.threads} sur ${availableParallelism()}\n  Nœud                  : ${conf.node}\n`);
-    console.log('  1. Démarrer le minage\n  2. Changer l’adresse qui reçoit les NVC\n  3. Changer le nombre de cœurs\n  4. Changer le nœud\n  5. Quitter');
+    console.log(`\n  Adresse de récompense : ${conf.address ?? '(aucune)'}\n  Cœurs utilisés        : ${conf.threads} sur ${availableParallelism()}\n  Nœud                  : ${conf.node}\n  Mode                  : ${conf.mode === 'pool' ? 'pool (gains réguliers, partagés)' : 'solo (bloc entier, plus rare)'}\n`);
+    console.log(`  1. Démarrer le minage\n  2. Changer l’adresse qui reçoit les NVC\n  3. Changer le nombre de cœurs\n  4. Changer le nœud\n  5. Passer en mode ${conf.mode === 'pool' ? 'solo' : 'pool'}\n  6. Quitter`);
     const c = (await rl.question('\n  Votre choix : ')).trim();
-    if (c === '5') process.exit(0);
+    if (c === '6') process.exit(0);
+    if (c === '5') { conf.mode = conf.mode === 'pool' ? 'solo' : 'pool'; save(conf); continue; }
     if (c === '2' || (c === '1' && !conf.address)) {
       const a = (await rl.question('  Adresse NVC (nvc…, visible dans la banque → Profil) : ')).trim().toLowerCase();
       if (validAddress(a)) { conf.address = a; save(conf); console.log('  ✓ Adresse enregistrée.'); } else { console.log('  ✗ Adresse invalide (51 caractères commençant par nvc).'); continue; }
@@ -61,7 +62,7 @@ if (!isMainThread) {
   rl.close();
 
   const workers = Array.from({ length: conf.threads }, () => new Worker(fileURLToPath(import.meta.url)));
-  let id = null, count = 0, rate = 0, found = 0, height = 0, diff = 0, status = 'connexion…', last = Date.now();
+  let id = null, count = 0, rate = 0, found = 0, shares = 0, height = 0, diff = 0, status = 'connexion…', last = Date.now();
   const api = async (path, init) => {
     const r = await fetch(conf.node + '/api' + path, { ...init, headers: { 'content-type': 'application/json' } });
     const body = await r.json().catch(() => ({}));
@@ -70,11 +71,12 @@ if (!isMainThread) {
   };
   const fetchWork = async () => {
     try {
-      const w = await api(`/mining/work?address=${conf.address}&hashrate=${Math.round(rate)}&threads=${conf.threads}`);
+      const pool = conf.mode === 'pool';
+      const w = await api(`/${pool ? 'pool' : 'mining'}/work?address=${conf.address}&hashrate=${Math.round(rate)}&threads=${conf.threads}`);
       const h = w.header;
-      id = w.id; height = h.height; diff = h.difficulty; status = 'minage en cours';
+      id = w.id; height = h.height; diff = pool ? w.shareDifficulty : h.difficulty; status = pool ? 'minage en pool' : 'minage en solo';
       const prefix = [h.height, h.previousHash, h.timestamp, h.merkleRoot, h.difficulty, h.miner, ''].join('|');
-      const target = targetHex(h.difficulty), base = Math.floor(Math.random() * 1e12);
+      const target = targetHex(diff), base = Math.floor(Math.random() * 1e12);
       workers.forEach((wk, i) => wk.postMessage({ prefix, target, start: base + i, step: conf.threads, id }));
     } catch (e) { status = `nœud injoignable (${e.message}), nouvel essai…`; }
   };
@@ -82,7 +84,10 @@ if (!isMainThread) {
     count += m.done;
     if (m.found === undefined || m.id !== id) return;
     id = null; // un seul envoi par travail
-    try { const r = await api('/mining/submit', { method: 'POST', body: JSON.stringify({ id: m.id, nonce: m.found }) }); found++; console.log(`\n  ★ Bloc #${r.height} trouvé ! +${Number(r.reward) / 1e8} NVC`); }
+    try {
+      if (conf.mode === 'pool') { const r = await api('/pool/submit', { method: 'POST', body: JSON.stringify({ id: m.id, nonce: m.found }) }); shares++; if (r.block) { found++; console.log(`\n  ★ Le pool a trouvé le bloc #${r.block} grâce à votre part ! Récompense partagée entre les mineurs.`); } }
+      else { const r = await api('/mining/submit', { method: 'POST', body: JSON.stringify({ id: m.id, nonce: m.found }) }); found++; console.log(`\n  ★ Bloc #${r.height} trouvé ! +${Number(r.reward) / 1e8} NVC`); }
+    }
     catch (e) { console.log(`\n  · Solution non retenue (${e.message})`); }
     fetchWork();
   });
@@ -91,7 +96,7 @@ if (!isMainThread) {
   setInterval(() => {
     const now = Date.now(); rate = count / ((now - last) / 1000); count = 0; last = now;
     const eta = rate > 0 ? Math.round(diff / rate) : 0;
-    process.stdout.write(`\r  ${fmt(rate).padEnd(11)} · bloc #${height} · difficulté ${diff.toLocaleString('fr-FR')} · ~${eta < 120 ? eta + ' s' : Math.round(eta / 60) + ' min'}/bloc · trouvés : ${found} · ${status}      `);
+    process.stdout.write(`\r  ${fmt(rate).padEnd(11)} · bloc #${height} · difficulté ${diff.toLocaleString('fr-FR')} · ~${eta < 120 ? eta + ' s' : Math.round(eta / 60) + ' min'}/${conf.mode === 'pool' ? 'part' : 'bloc'} · ${conf.mode === 'pool' ? `parts : ${shares} · ` : ''}blocs : ${found} · ${status}      `);
   }, 2000);
   console.log(`\n  Minage vers ${conf.address} avec ${conf.threads} cœur(s). Suivi en direct : banque → accueil → « Mon minage ».\n  Ctrl+C pour arrêter.\n`);
 }

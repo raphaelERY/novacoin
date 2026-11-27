@@ -1,8 +1,8 @@
 {
   "name": "nova-coin",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "NovaCoin (NVC) \u2014 blockchain exp\u00e9rimentale Proof of Work",
+  "description": "NovaCoin (NVC) — blockchain expérimentale Proof of Work",
   "workspaces": [
     "shared",
     "backend",
@@ -12,7 +12,7 @@
     "dev": "concurrently -k -n node,web -c magenta,cyan \"npm -w @nova/backend run dev\" \"npm -w @nova/frontend run dev\"",
     "dev:backend": "npm -w @nova/backend run dev",
     "dev:frontend": "npm -w @nova/frontend run dev",
-    "build": "npm -w @nova/frontend run build",
+    "build": "npm run build:node && npm -w @nova/frontend run build",
     "start": "node scripts/start.mjs",
     "test": "vitest run",
     "typecheck": "tsc -p backend --noEmit && tsc -p frontend --noEmit",
@@ -22,16 +22,19 @@
     "online": "node scripts/online.mjs",
     "admin:render": "npm -w @nova/backend run admin:setup -- --print",
     "shop:key": "npm -w @nova/backend run shop:key",
-    "nft:serpents": "node scripts/import-serpents.mjs"
+    "nft:serpents": "node scripts/import-serpents.mjs",
+    "build:node": "esbuild backend/src/index.ts --bundle --platform=node --format=esm --target=node22 --minify --legal-comments=none --log-level=warning --outfile=frontend/public/noeud/nova-node.mjs \"--banner:js=import{createRequire as __cr}from'node:module';const require=__cr(import.meta.url);\""
   },
   "devDependencies": {
     "@types/supertest": "^7.2.1",
     "concurrently": "^9.2.5",
     "supertest": "^7.3.2",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "esbuild": "0.28.2"
   },
   "engines": {
     "node": ">=22.5"
-  }
+  },
+  "license": "MIT"
 }
