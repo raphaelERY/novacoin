@@ -25,21 +25,54 @@ const px = (v: number) => n2(v, 4);
 const sma = (bars: Bar[], n: number) => bars.map((_, i) => (i + 1 < n ? null : bars.slice(i + 1 - n, i + 1).reduce((s, b) => s + b.c, 0) / n));
 const hm = (t: number) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
-function Chart({ bars, price, showMa, narrow }: { bars: Bar[]; price: number; showMa: boolean; narrow: boolean }) {
+type View = { count: number; off: number };
+
+/** Zoom (molette, pincement, boutons) et déplacement (glisser) : `count` bougies visibles, `off` bougies cachées à droite. */
+function useChartView(total: number, narrow: boolean) {
+  const [view, setView] = useState<View>({ count: narrow ? 50 : 110, off: 0 });
+  const fit = useCallback((v: View): View => {
+    const count = Math.round(Math.min(Math.max(v.count, 15), Math.max(15, total)));
+    return { count, off: Math.round(Math.min(Math.max(v.off, 0), Math.max(0, total - count))) };
+  }, [total]);
+  return { view: fit(view), set: (f: (v: View) => View) => setView((v) => fit(f(fit(v)))), reset: () => setView({ count: narrow ? 50 : 110, off: 0 }) };
+}
+
+function Chart({ all, price, showMa, narrow, view, set, reset }: { all: Bar[]; price: number; showMa: boolean; narrow: boolean; view: View; set: (f: (v: View) => View) => void; reset: () => void }) {
   const W = narrow ? 380 : 900, H = narrow ? 300 : 460, R = 62, top = 26, ch = H * 0.68, vt = top + ch + 8, vh = H * 0.17;
+  const svg = useRef<SVGSVGElement>(null);
+  const pts = useRef(new Map<number, number>()), drag = useRef<{ x: number; off: number; d?: number; count?: number } | null>(null);
+  const end = all.length - view.off, bars = all.slice(Math.max(0, end - view.count), end);
+  const ma20all = useMemo(() => sma(all, 20), [all]), ma50all = useMemo(() => sma(all, 50), [all]);
+  const ma20 = ma20all.slice(Math.max(0, end - view.count), end), ma50 = ma50all.slice(Math.max(0, end - view.count), end);
+  const perPx = () => { const w = svg.current?.getBoundingClientRect().width ?? W; return view.count / (w * (W - R) / W); };
+  useEffect(() => {
+    const el = svg.current; if (!el) return;
+    const wheel = (e: WheelEvent) => { e.preventDefault(); set((v) => ({ ...v, count: v.count * (e.deltaY > 0 ? 1.12 : 1 / 1.12) })); };
+    el.addEventListener('wheel', wheel, { passive: false }); // passive:false pour empêcher la page de défiler pendant le zoom
+    return () => el.removeEventListener('wheel', wheel);
+  }, [set]);
+  const down = (e: React.PointerEvent) => { e.currentTarget.setPointerCapture(e.pointerId); pts.current.set(e.pointerId, e.clientX); drag.current = { x: e.clientX, off: view.off }; if (pts.current.size === 2) { const [a, b] = [...pts.current.values()]; drag.current = { x: e.clientX, off: view.off, d: Math.abs(a - b), count: view.count }; } };
+  const move = (e: React.PointerEvent) => {
+    if (!drag.current || !pts.current.has(e.pointerId)) return;
+    pts.current.set(e.pointerId, e.clientX);
+    const d = drag.current;
+    if (pts.current.size === 2 && d.d) { const [a, b] = [...pts.current.values()]; const dist = Math.abs(a - b) || 1; set((v) => ({ ...v, count: d.count! * (d.d! / dist) })); }
+    else set((v) => ({ ...v, off: d.off + (e.clientX - d.x) * perPx() }));
+  };
+  const release = (e: React.PointerEvent) => { pts.current.delete(e.pointerId); if (!pts.current.size) drag.current = null; };
   if (!bars.length) return <div style={{ aspectRatio: `${W}/${H}` }} className="w-full" />;
   const hi = Math.max(...bars.map((b) => b.h)), lo = Math.min(...bars.map((b) => b.l)), pad = (hi - lo) * 0.08 || 0.01;
   const y = (v: number) => top + ((hi + pad - v) / (hi - lo + 2 * pad)) * ch, step = (W - R) / bars.length, bw = Math.max(1, step * 0.7);
   const vmax = Math.max(...bars.map((b) => b.v)), x = (i: number) => i * step + step / 2;
   const line = (vals: (number | null)[]) => vals.map((v, i) => (v === null ? '' : `${vals[i - 1] == null ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`)).join('');
   const ticks = Array.from({ length: 6 }, (_, i) => lo - pad + ((hi - lo + 2 * pad) * i) / 5), last = bars.at(-1)!, up = last.c >= last.o;
-  const ma20 = sma(bars, 20).at(-1), ma50 = sma(bars, 50).at(-1);
+  const m20 = ma20.at(-1), m50 = ma50.at(-1);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label={`Graphique en bougies NVC-DÉMO, dernier prix ${px(price)}`} fontFamily="ui-monospace, 'JetBrains Mono', monospace">
+    <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="block w-full cursor-crosshair touch-none select-none" onPointerDown={down} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onDoubleClick={reset} role="img" aria-label={`Graphique en bougies NVC-DÉMO, dernier prix ${px(price)}`} fontFamily="ui-monospace, 'JetBrains Mono', monospace">
       {ticks.map((v) => <g key={v}><line x1="0" x2={W - R} y1={y(v)} y2={y(v)} stroke="#1c2127" /><text x={W - R + 6} y={y(v) + 3.5} fontSize="10" fill="#5e6673">{v.toFixed(4)}</text></g>)}
       {bars.map((_, i) => (i % Math.ceil(bars.length / 6) === 0 ? <line key={i} x1={x(i)} x2={x(i)} y1={top} y2={vt + vh} stroke="#161a1f" /> : null))}
       <text x="6" y="14" fontSize="10.5" fill="#848e9c">O <tspan fill={up ? UP : DOWN}>{last.o.toFixed(4)}</tspan>  H <tspan fill={up ? UP : DOWN}>{last.h.toFixed(4)}</tspan>  B <tspan fill={up ? UP : DOWN}>{last.l.toFixed(4)}</tspan>  C <tspan fill={up ? UP : DOWN}>{last.c.toFixed(4)}</tspan>{!narrow && <>  Vol <tspan fill="#eaecef">{last.v}</tspan></>}</text>
-      {showMa && <text x="6" y={top + 10} fontSize="10" fill="#848e9c">MM20 <tspan fill="#f0b90b">{ma20?.toFixed(4) ?? '—'}</tspan>  MM50 <tspan fill="#b48cff">{ma50?.toFixed(4) ?? '—'}</tspan></text>}
+      {showMa && <text x="6" y={top + 10} fontSize="10" fill="#848e9c">MM20 <tspan fill="#f0b90b">{m20?.toFixed(4) ?? '—'}</tspan>  MM50 <tspan fill="#b48cff">{m50?.toFixed(4) ?? '—'}</tspan></text>}
       {bars.map((b, i) => {
         const col = b.c >= b.o ? UP : DOWN;
         return (
@@ -52,10 +85,11 @@ function Chart({ bars, price, showMa, narrow }: { bars: Bar[]; price: number; sh
           </g>
         );
       })}
-      {showMa && <><path d={line(sma(bars, 20))} fill="none" stroke="#f0b90b" strokeWidth="1.1" /><path d={line(sma(bars, 50))} fill="none" stroke="#b48cff" strokeWidth="1.1" /></>}
-      <line x1="0" x2={W - R} y1={y(price)} y2={y(price)} stroke={up ? UP : DOWN} strokeDasharray="2 3" strokeOpacity=".8" />
-      <rect x={W - R} y={y(price) - 8} width={R} height="16" fill={up ? UP : DOWN} />
-      <text x={W - R + 6} y={y(price) + 3.5} fontSize="10" fontWeight="700" fill="#0b0e11">{price.toFixed(4)}</text>
+      {showMa && <><path d={line(ma20)} fill="none" stroke="#f0b90b" strokeWidth="1.1" /><path d={line(ma50)} fill="none" stroke="#b48cff" strokeWidth="1.1" /></>}
+      {price >= lo - pad && price <= hi + pad && <>
+        <line x1="0" x2={W - R} y1={y(price)} y2={y(price)} stroke={up ? UP : DOWN} strokeDasharray="2 3" strokeOpacity=".8" />
+        <rect x={W - R} y={y(price) - 8} width={R} height="16" fill={up ? UP : DOWN} />
+        <text x={W - R + 6} y={y(price) + 3.5} fontSize="10" fontWeight="700" fill="#0b0e11">{price.toFixed(4)}</text></>}
       <line x1="0" x2={W} y1={vt - 4} y2={vt - 4} stroke="#1f2329" />
       {bars.map((b, i) => (i % Math.ceil(bars.length / 6) === 0 ? <text key={b.t} x={x(i) + 3} y={H - 3} fontSize="10" fill="#5e6673">{hm(b.t)}</text> : null))}
     </svg>
@@ -81,10 +115,10 @@ export default function Trading() {
 
   const load = useCallback(async () => {
     try {
-      const [m, a] = await Promise.all([api<Market>(`/demo/market?tf=${tf}&limit=${narrow ? 60 : 140}`), api<Account>(`/demo/account/${kp.address}`)]);
+      const [m, a] = await Promise.all([api<Market>(`/demo/market?tf=${tf}&limit=300`), api<Account>(`/demo/account/${kp.address}`)]);
       setMarket(m); setAcct(a);
     } catch { /* réseau : nouvel essai au prochain tour */ }
-  }, [tf, kp.address, narrow]);
+  }, [tf, kp.address]);
   useEffect(() => { void load(); const id = setInterval(load, 2000); return () => clearInterval(id); }, [load]);
   useEffect(() => { if (tab === 'top') void api<Board>('/demo/leaderboard').then(setBoard); }, [tab, acct?.equity]);
   useEffect(() => { if (acct && !src) setSrc(acct.bot?.src ?? EXAMPLE_BOT); }, [acct, src]);
@@ -96,7 +130,8 @@ export default function Trading() {
     catch (e) { setErr((e as Error).message); return false; } finally { setBusy(false); }
   };
   const syntax = useMemo(() => { try { compileScript(src); return ''; } catch (e) { return e instanceof ScriptError ? e.message : String(e); } }, [src]);
-  const bars = market?.candles ?? [], price = market?.price ?? 0, first = bars[0]?.o ?? price, chg = first ? (price / first - 1) * 100 : 0;
+  const all = market?.candles ?? [], cv = useChartView(all.length, narrow), end = all.length - cv.view.off;
+  const bars = all.slice(Math.max(0, end - cv.view.count), end), price = market?.price ?? 0, first = bars[0]?.o ?? price, chg = first ? (price / first - 1) * 100 : 0;
   const hi = bars.length ? Math.max(...bars.map((b) => b.h)) : 0, lo = bars.length ? Math.min(...bars.map((b) => b.l)) : 0, vol = bars.reduce((s, b) => s + b.v, 0);
   const n = (s: string) => Number(s.replace(',', '.'));
   const maxQty = acct ? (side === 'buy' ? acct.cash / (type === 'limit' && n(limit) > 0 ? n(limit) : price || 1) : acct.qty) : 0;
@@ -125,10 +160,18 @@ export default function Trading() {
             {TF.map(([v, l]) => <button key={v} onClick={() => setTf(v)} aria-pressed={tf === v} className={`rounded-[3px] px-2 py-0.5 ${tf === v ? 'bg-[#2b3139] text-[#eaecef]' : 'text-[#848e9c] hover:text-[#eaecef]'}`}>{l}</button>)}
             <span className="mx-2 h-4 w-px bg-[#2b3139]" />
             <button onClick={() => setMa(!ma)} aria-pressed={ma} className={`rounded-[3px] px-2 py-0.5 ${ma ? 'text-[#f0b90b]' : 'text-[#848e9c]'}`}>Indicateurs : MM 20/50</button>
-            <button onClick={() => (full ? document.exitFullscreen() : box.current?.requestFullscreen())} aria-label={full ? 'Quitter le plein écran' : 'Plein écran'} className="ml-auto rounded-[3px] p-1 text-[#848e9c] hover:text-[#eaecef]">
+            <span className="ml-auto flex items-center gap-0.5">
+              <button onClick={() => cv.set((v) => ({ ...v, count: v.count / 1.3 }))} aria-label="Zoomer" className="rounded-[3px] px-2 py-0.5 text-[#848e9c] hover:text-[#eaecef]">+</button>
+              <button onClick={() => cv.set((v) => ({ ...v, count: v.count * 1.3 }))} aria-label="Dézoomer" className="rounded-[3px] px-2 py-0.5 text-[#848e9c] hover:text-[#eaecef]">−</button>
+              <button onClick={() => cv.set((v) => ({ ...v, off: v.off + v.count / 3 }))} aria-label="Reculer dans le temps" className="rounded-[3px] px-2 py-0.5 text-[#848e9c] hover:text-[#eaecef]">‹</button>
+              <button onClick={() => cv.set((v) => ({ ...v, off: v.off - v.count / 3 }))} aria-label="Avancer dans le temps" className="rounded-[3px] px-2 py-0.5 text-[#848e9c] hover:text-[#eaecef]">›</button>
+              <button onClick={cv.reset} className={`rounded-[3px] px-2 py-0.5 text-[11px] ${cv.view.off ? 'text-[#f0b90b]' : 'text-[#848e9c]'}`}>{cv.view.off ? 'Revenir au direct' : 'Direct'}</button>
+            </span>
+            <button onClick={() => (full ? document.exitFullscreen() : box.current?.requestFullscreen())} aria-label={full ? 'Quitter le plein écran' : 'Plein écran'} className="rounded-[3px] p-1 text-[#848e9c] hover:text-[#eaecef]">
               {full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
           </div>
-          <Chart bars={bars} price={price} showMa={ma} narrow={narrow} />
+          <Chart all={all} price={price} showMa={ma} narrow={narrow} view={cv.view} set={cv.set} reset={cv.reset} />
+          <p className="px-2 pb-1.5 text-[10px] text-[#5e6673]">Molette ou pincement : zoom · glisser : se déplacer · double-clic : revenir au direct</p>
         </div>
 
         {/* passage d'ordre */}

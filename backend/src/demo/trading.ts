@@ -27,8 +27,8 @@ export function createDemo(node: NovaNode, limiter: (n: number) => RequestHandle
     const i = Math.floor(x / period), f = x / period - i, s = f * f * (3 - 2 * f);
     return ((h(i, salt) * (1 - s) + h(i + 1, salt) * s) * 2 - 1) * amp;
   };
-  // mouvements modérés : la somme des amplitudes borne le prix entre ~1,8 et ~3,5
-  const boundary = (m: number) => 2.5 * Math.exp(noise(m, 4320, 0.2, 1) + noise(m, 720, 0.08, 2) + noise(m, 90, 0.03, 3) + noise(m, 12, 0.012, 4) + (h(m, 5) - 0.5) * 0.004);
+  // mouvements modérés : ±10 % au plus sur plusieurs jours, quelques % au plus sur quelques heures (prix entre ~2,2 et ~2,8)
+  const boundary = (m: number) => 2.5 * Math.exp(noise(m, 4320, 0.06, 1) + noise(m, 720, 0.025, 2) + noise(m, 90, 0.01, 3) + noise(m, 12, 0.005, 4) + (h(m, 5) - 0.5) * 0.002);
   const candle = (m: number): Bar => {
     const o = boundary(m), c = boundary(m + 1);
     return { t: m * MIN, o, c, h: Math.max(o, c) * (1 + h(m, 6) * 0.002), l: Math.min(o, c) * (1 - h(m, 7) * 0.002), v: Math.round(400 + h(m, 8) * 3600 * (1 + Math.abs(c - o) / o * 150)) };

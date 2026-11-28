@@ -30,7 +30,7 @@ describe('Simulateur de trading DÉMO', () => {
     const node = newNode(), { app } = createApp(node), me = wallet(), other = wallet();
     const m = (await request(app).get('/api/demo/market?tf=5&limit=20').expect(200)).body;
     expect(m.candles).toHaveLength(20);
-    expect(m.candles.every((c: Bar) => c.l <= Math.min(c.o, c.c) && c.h >= Math.max(c.o, c.c) && c.c > 1 && c.c < 5)).toBe(true);
+    expect(m.candles.every((c: Bar) => c.l <= Math.min(c.o, c.c) && c.h >= Math.max(c.o, c.c) && c.c > 2 && c.c < 3.1)).toBe(true);
     const buy = signDemo('order', { side: 'buy', type: 'market', qty: 100, sl: 0.01 }, me.privateKey);
     const a = (await request(app).post('/api/demo/action').send(buy).expect(200)).body;
     expect(a.qty).toBe(100); expect(a.cash).toBeLessThan(10_000); expect(a.sl).toBe(0.01);
