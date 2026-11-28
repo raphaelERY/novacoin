@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDownLeft, ArrowLeftRight, FileText, House, Loader2, LogOut, ShieldCheck, User, Users, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeftRight, CandlestickChart, FileText, House, Loader2, LogOut, ShieldCheck, User, Users, X } from 'lucide-react';
 import { useApi, type AddressInfo } from '@/lib/api';
 import { useLive } from '@/lib/live';
 import { useWallet } from '@/lib/wallet';
@@ -47,6 +47,7 @@ const TABS = [
   { href: '/banque', label: 'Accueil', icon: House },
   { href: '/banque/releves', label: 'Comptes', icon: FileText },
   { href: '/banque/virement', label: 'Virement', icon: ArrowLeftRight },
+  { href: '/banque/trading', label: 'Trading', icon: CandlestickChart },
   { href: '/banque/beneficiaires', label: 'Bénéficiaires', icon: Users, desktop: true },
   { href: '/banque/rib', label: 'Profil', icon: User },
 ];
@@ -142,7 +143,7 @@ export function BankShell({ children }: { children: ReactNode }) {
       </main>
       {w.unlocked && (
         <nav aria-label="Navigation principale" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.07] bg-[#0a0a0a]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden print:hidden">
-          <div className="mx-auto grid max-w-md grid-cols-4">
+          <div className="mx-auto grid max-w-md grid-cols-5">
             {TABS.filter((t) => !t.desktop).map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} aria-current={active(href) ? 'page' : undefined}
                 className={`flex flex-col items-center gap-1 py-3 text-[11px] font-medium ${active(href) ? 'text-white' : 'text-neutral-500'}`}>

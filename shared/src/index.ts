@@ -6,3 +6,5 @@ export * from './vesting';
 export * from './vault';
 export * from './password';
 export * from './names';
+export * from './demo';
+export * from './novascript';

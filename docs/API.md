@@ -100,3 +100,11 @@ L'annuaire est recalculé depuis les blocs : premier arrivé, premier servi, un 
 | GET | `/api/supply/circulating` | Offre en circulation, texte brut : créés − brûlés − part du fondateur encore verrouillée |
 | GET | `/api/supply` | Détail JSON : `max`, `minted`, `burned`, `locked`, `circulating` |
 | GET | `/api/richlist?limit=100` | Plus gros soldes, part des NVC créés, pseudo et nom des adresses connues |
+
+## Simulateur de trading DÉMO (prix et argent fictifs, sans lien avec le NVC)
+
+| Méthode | Route | Description |
+|---|---|---|
+| GET | `/api/demo/market?tf=1\|5\|15\|60&limit=` | Bougies du marché fictif NVC-DÉMO (graine secrète du serveur, la bougie en cours ne montre que le passé) |
+| GET | `/api/demo/account/:a` · `/api/demo/leaderboard` | Compte démo (10 000 € démo au départ) · classement |
+| POST | `/api/demo/action` | Requête signée (`signDemo`, 60 s, anti-rejeu) : `order` (marché/limite, SL/TP), `cancel`, `protect`, `bot` (NovaScript, exécuté sur le serveur à chaque bougie de 1 min), `reset` |

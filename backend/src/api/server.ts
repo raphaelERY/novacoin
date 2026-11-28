@@ -12,6 +12,7 @@ import { createAdmin, type AdminConfig } from '../security/admin';
 import { audit } from '../security/audit';
 import { createShop, type ShopConfig } from '../shop/shop';
 import { createPool } from '../mining/pool';
+import { createDemo } from '../demo/trading';
 
 export interface ServerOptions {
   corsOrigin?: string;
@@ -278,6 +279,7 @@ export function createApp(node: NovaNode, opts: ServerOptions = {}) {
 
   api.get('/mining', (_req, res) => res.json({ ...node.miner.status(), difficulty: c.nextDifficulty(), reward: c.reward(c.height + 1).toString(), targetBlockTime: node.cfg.targetBlockTime }));
   if (opts.poolKey) api.use('/pool', createPool(node, opts.poolKey, limiter));
+  api.use('/demo', createDemo(node, limiter, (a) => directory().byAddr.get(a) ?? null));
 
   // --- Minage à distance (programme téléchargeable) : le nœud donne le travail, le mineur renvoie le nonce trouvé ---
   const work = new Map<string, Block>(); // gabarits récents, par identifiant
