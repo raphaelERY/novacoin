@@ -37,7 +37,9 @@ function useChartView(total: number, narrow: boolean) {
   return { view: fit(view), set: (f: (v: View) => View) => setView((v) => fit(f(fit(v)))), reset: () => setView({ count: narrow ? 50 : 110, off: 0 }) };
 }
 
-function Chart({ all, price, showMa, narrow, view, set, reset }: { all: Bar[]; price: number; showMa: boolean; narrow: boolean; view: View; set: (f: (v: View) => View) => void; reset: () => void }) {
+type Fill = Account['history'][number];
+
+function Chart({ all, price, showMa, narrow, view, set, reset, fills, tfMs }: { all: Bar[]; price: number; showMa: boolean; narrow: boolean; view: View; set: (f: (v: View) => View) => void; reset: () => void; fills: Fill[]; tfMs: number }) {
   const W = narrow ? 380 : 900, H = narrow ? 300 : 460, R = 62, top = 26, ch = H * 0.68, vt = top + ch + 8, vh = H * 0.17;
   const svg = useRef<SVGSVGElement>(null);
   const pts = useRef(new Map<number, number>()), drag = useRef<{ x: number; off: number; d?: number; count?: number } | null>(null);
@@ -85,6 +87,17 @@ function Chart({ all, price, showMa, narrow, view, set, reset }: { all: Bar[]; p
           </g>
         );
       })}
+      {bars.map((b, i) => (['buy', 'sell'] as const).map((sd) => {
+        const fs = fills.filter((f) => f.side === sd && f.at >= b.t && f.at < b.t + tfMs);
+        if (!fs.length) return null;
+        const buy = sd === 'buy', cx = x(i), s = Math.max(5, Math.min(8, bw)), y0 = buy ? y(b.l) + 6 : y(b.h) - 6;
+        const pts = buy ? `${cx},${y0} ${cx - s},${y0 + s * 1.4} ${cx + s},${y0 + s * 1.4}` : `${cx},${y0} ${cx - s},${y0 - s * 1.4} ${cx + s},${y0 - s * 1.4}`;
+        return (
+          <polygon key={`${b.t}-${sd}`} points={pts} fill={buy ? UP : DOWN} stroke="#0b0e11" strokeWidth="1">
+            <title>{fs.map((f) => `${buy ? 'Achat' : 'Vente'} ${f.qty} à ${px(f.price)} (${f.reason}) · ${hm(f.at)}`).join('\n')}</title>
+          </polygon>
+        );
+      }))}
       {showMa && <><path d={line(ma20)} fill="none" stroke="#f0b90b" strokeWidth="1.1" /><path d={line(ma50)} fill="none" stroke="#b48cff" strokeWidth="1.1" /></>}
       {price >= lo - pad && price <= hi + pad && <>
         <line x1="0" x2={W - R} y1={y(price)} y2={y(price)} stroke={up ? UP : DOWN} strokeDasharray="2 3" strokeOpacity=".8" />
@@ -170,7 +183,7 @@ export default function Trading() {
             <button onClick={() => (full ? document.exitFullscreen() : box.current?.requestFullscreen())} aria-label={full ? 'Quitter le plein écran' : 'Plein écran'} className="rounded-[3px] p-1 text-[#848e9c] hover:text-[#eaecef]">
               {full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
           </div>
-          <Chart all={all} price={price} showMa={ma} narrow={narrow} view={cv.view} set={cv.set} reset={cv.reset} />
+          <Chart all={all} price={price} showMa={ma} narrow={narrow} view={cv.view} set={cv.set} reset={cv.reset} fills={acct?.history ?? []} tfMs={tf * 60_000} />
           <p className="px-2 pb-1.5 text-[10px] text-[#5e6673]">Molette ou pincement : zoom · glisser : se déplacer · double-clic : revenir au direct</p>
         </div>
 
