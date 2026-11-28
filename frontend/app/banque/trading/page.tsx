@@ -1,54 +1,63 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, Maximize2, Minimize2, Play, Square, TriangleAlert, Trophy } from 'lucide-react';
+import { Bot, Maximize2, Minimize2, Play, Square, Trophy } from 'lucide-react';
 import { EXAMPLE_BOT, ScriptError, compileScript, signDemo } from '@nova/shared';
 import { api, post } from '@/lib/api';
 import { useWallet } from '@/lib/wallet';
-import { BButton, BCard, BError, bInput, bLabel } from '@/components/bank';
 
 interface Bar { t: number; o: number; h: number; l: number; c: number; v: number }
 interface Market { symbol: string; price: number; tf: number; candles: Bar[] }
 interface Account {
   cash: number; qty: number; avg: number; sl: number | null; tp: number | null; equity: number; pnl: number; pnlPct: number; price: number; startCash: number;
-  orders: { id: string; side: 'buy' | 'sell'; price: number; qty: number }[]; history: { at: number; side: 'buy' | 'sell'; qty: number; price: number; reason: string }[];
+  orders: { id: string; side: 'buy' | 'sell'; price: number; qty: number; at: number }[]; history: { at: number; side: 'buy' | 'sell'; qty: number; price: number; reason: string }[];
   bot: { src: string; on: boolean; logs: string[] } | null;
 }
 interface Board { rows: { rank: number; address: string; name: string | null; equity: number; pnlPct: number; trades: number; bot: boolean }[] }
 
+// Couleurs et formes des plateformes de trading : panneaux plats, bordures fines, chiffres en monospace.
+const UP = '#0ecb81', DOWN = '#f6465d';
+const panel = 'border border-[#1f2329] bg-[#0f1216]';
+const field = 'w-full rounded-[4px] border border-[#2b3139] bg-[#161a1f] px-3 py-2 font-mono text-[13px] text-[#eaecef] outline-none placeholder:text-[#5e6673] focus:border-[#f0b90b]';
+const lab = 'mb-1 block text-[11px] text-[#848e9c]';
 const TF = [[1, '1m'], [5, '5m'], [15, '15m'], [60, '1h']] as const;
-const eur = (v: number, d = 2) => `${v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d })} € démo`;
-const px = (v: number) => v.toLocaleString('fr-FR', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const n2 = (v: number, d = 2) => v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const px = (v: number) => n2(v, 4);
 const sma = (bars: Bar[], n: number) => bars.map((_, i) => (i + 1 < n ? null : bars.slice(i + 1 - n, i + 1).reduce((s, b) => s + b.c, 0) / n));
+const hm = (t: number) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
-/** Graphique en bougies dessiné en SVG : bougies, moyennes mobiles, volume, dernier prix. */
 function Chart({ bars, price, showMa, narrow }: { bars: Bar[]; price: number; showMa: boolean; narrow: boolean }) {
-  const W = narrow ? 380 : 640, H = narrow ? 330 : 360, R = 58, top = 10, ch = 250, vt = 275, vh = 60;
-  if (!bars.length) return <div className="h-64 animate-pulse rounded-2xl bg-white/[0.03]" />;
+  const W = narrow ? 380 : 900, H = narrow ? 300 : 460, R = 62, top = 26, ch = H * 0.68, vt = top + ch + 8, vh = H * 0.17;
+  if (!bars.length) return <div style={{ aspectRatio: `${W}/${H}` }} className="w-full" />;
   const hi = Math.max(...bars.map((b) => b.h)), lo = Math.min(...bars.map((b) => b.l)), pad = (hi - lo) * 0.08 || 0.01;
-  const y = (v: number) => top + ((hi + pad - v) / (hi - lo + 2 * pad)) * ch, step = (W - R) / bars.length, bw = Math.max(1, step * 0.65);
+  const y = (v: number) => top + ((hi + pad - v) / (hi - lo + 2 * pad)) * ch, step = (W - R) / bars.length, bw = Math.max(1, step * 0.7);
   const vmax = Math.max(...bars.map((b) => b.v)), x = (i: number) => i * step + step / 2;
   const line = (vals: (number | null)[]) => vals.map((v, i) => (v === null ? '' : `${vals[i - 1] == null ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`)).join('');
-  const ticks = Array.from({ length: 5 }, (_, i) => lo - pad + ((hi - lo + 2 * pad) * i) / 4);
+  const ticks = Array.from({ length: 6 }, (_, i) => lo - pad + ((hi - lo + 2 * pad) * i) / 5), last = bars.at(-1)!, up = last.c >= last.o;
+  const ma20 = sma(bars, 20).at(-1), ma50 = sma(bars, 50).at(-1);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Graphique en bougies NVC-DÉMO, dernier prix ${px(price)}`}>
-      {ticks.map((v) => <g key={v}><line x1="0" x2={W - R} y1={y(v)} y2={y(v)} stroke="rgba(255,255,255,.05)" /><text x={W - R + 6} y={y(v) + 4} fontSize="10" fill="#737373">{v.toFixed(3)}</text></g>)}
+    <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label={`Graphique en bougies NVC-DÉMO, dernier prix ${px(price)}`} fontFamily="ui-monospace, 'JetBrains Mono', monospace">
+      {ticks.map((v) => <g key={v}><line x1="0" x2={W - R} y1={y(v)} y2={y(v)} stroke="#1c2127" /><text x={W - R + 6} y={y(v) + 3.5} fontSize="10" fill="#5e6673">{v.toFixed(4)}</text></g>)}
+      {bars.map((_, i) => (i % Math.ceil(bars.length / 6) === 0 ? <line key={i} x1={x(i)} x2={x(i)} y1={top} y2={vt + vh} stroke="#161a1f" /> : null))}
+      <text x="6" y="14" fontSize="10.5" fill="#848e9c">O <tspan fill={up ? UP : DOWN}>{last.o.toFixed(4)}</tspan>  H <tspan fill={up ? UP : DOWN}>{last.h.toFixed(4)}</tspan>  B <tspan fill={up ? UP : DOWN}>{last.l.toFixed(4)}</tspan>  C <tspan fill={up ? UP : DOWN}>{last.c.toFixed(4)}</tspan>{!narrow && <>  Vol <tspan fill="#eaecef">{last.v}</tspan></>}</text>
+      {showMa && <text x="6" y={top + 10} fontSize="10" fill="#848e9c">MM20 <tspan fill="#f0b90b">{ma20?.toFixed(4) ?? '—'}</tspan>  MM50 <tspan fill="#b48cff">{ma50?.toFixed(4) ?? '—'}</tspan></text>}
       {bars.map((b, i) => {
-        const up = b.c >= b.o, col = up ? '#34d399' : '#f87171';
+        const col = b.c >= b.o ? UP : DOWN;
         return (
           <g key={b.t}>
-            <rect x={x(i) - bw / 2} y={vt + vh - (b.v / vmax) * vh} width={bw} height={(b.v / vmax) * vh} fill={col} opacity=".25" />
+            <rect x={x(i) - bw / 2} y={vt + vh - (b.v / vmax) * vh} width={bw} height={(b.v / vmax) * vh} fill={col} opacity=".35" />
             <line x1={x(i)} x2={x(i)} y1={y(b.h)} y2={y(b.l)} stroke={col} strokeWidth="1" />
             <rect x={x(i) - bw / 2} y={y(Math.max(b.o, b.c))} width={bw} height={Math.max(1, Math.abs(y(b.o) - y(b.c)))} fill={col}>
-              <title>{`${new Date(b.t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · O ${px(b.o)} H ${px(b.h)} B ${px(b.l)} C ${px(b.c)} · vol ${b.v}`}</title>
+              <title>{`${new Date(b.t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}  O ${px(b.o)}  H ${px(b.h)}  B ${px(b.l)}  C ${px(b.c)}  Vol ${b.v}`}</title>
             </rect>
           </g>
         );
       })}
-      {showMa && <><path d={line(sma(bars, 20))} fill="none" stroke="#facc15" strokeWidth="1.2" /><path d={line(sma(bars, 50))} fill="none" stroke="#a78bfa" strokeWidth="1.2" /></>}
-      <line x1="0" x2={W - R} y1={y(price)} y2={y(price)} stroke="#fff" strokeDasharray="3 3" strokeOpacity=".5" />
-      <rect x={W - R + 2} y={y(price) - 9} width={R - 4} height="18" rx="4" fill="#fff" />
-      <text x={W - R + 6} y={y(price) + 4} fontSize="10" fontWeight="700" fill="#000">{price.toFixed(4)}</text>
-      {[0, Math.floor(bars.length / 2), bars.length - 1].map((i) => <text key={i} x={Math.min(x(i), W - R - 30)} y={H - 2} fontSize="10" fill="#737373">{new Date(bars[i].t).toLocaleString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</text>)}
+      {showMa && <><path d={line(sma(bars, 20))} fill="none" stroke="#f0b90b" strokeWidth="1.1" /><path d={line(sma(bars, 50))} fill="none" stroke="#b48cff" strokeWidth="1.1" /></>}
+      <line x1="0" x2={W - R} y1={y(price)} y2={y(price)} stroke={up ? UP : DOWN} strokeDasharray="2 3" strokeOpacity=".8" />
+      <rect x={W - R} y={y(price) - 8} width={R} height="16" fill={up ? UP : DOWN} />
+      <text x={W - R + 6} y={y(price) + 3.5} fontSize="10" fontWeight="700" fill="#0b0e11">{price.toFixed(4)}</text>
+      <line x1="0" x2={W} y1={vt - 4} y2={vt - 4} stroke="#1f2329" />
+      {bars.map((b, i) => (i % Math.ceil(bars.length / 6) === 0 ? <text key={b.t} x={x(i) + 3} y={H - 3} fontSize="10" fill="#5e6673">{hm(b.t)}</text> : null))}
     </svg>
   );
 }
@@ -72,7 +81,7 @@ export default function Trading() {
 
   const load = useCallback(async () => {
     try {
-      const [m, a] = await Promise.all([api<Market>(`/demo/market?tf=${tf}&limit=${narrow ? 60 : 120}`), api<Account>(`/demo/account/${kp.address}`)]);
+      const [m, a] = await Promise.all([api<Market>(`/demo/market?tf=${tf}&limit=${narrow ? 60 : 140}`), api<Account>(`/demo/account/${kp.address}`)]);
       setMarket(m); setAcct(a);
     } catch { /* réseau : nouvel essai au prochain tour */ }
   }, [tf, kp.address, narrow]);
@@ -87,106 +96,125 @@ export default function Trading() {
     catch (e) { setErr((e as Error).message); return false; } finally { setBusy(false); }
   };
   const syntax = useMemo(() => { try { compileScript(src); return ''; } catch (e) { return e instanceof ScriptError ? e.message : String(e); } }, [src]);
-  const price = market?.price ?? 0, first = market?.candles[0]?.o ?? price, chg = first ? (price / first - 1) * 100 : 0;
+  const bars = market?.candles ?? [], price = market?.price ?? 0, first = bars[0]?.o ?? price, chg = first ? (price / first - 1) * 100 : 0;
+  const hi = bars.length ? Math.max(...bars.map((b) => b.h)) : 0, lo = bars.length ? Math.min(...bars.map((b) => b.l)) : 0, vol = bars.reduce((s, b) => s + b.v, 0);
   const n = (s: string) => Number(s.replace(',', '.'));
   const maxQty = acct ? (side === 'buy' ? acct.cash / (type === 'limit' && n(limit) > 0 ? n(limit) : price || 1) : acct.qty) : 0;
+  const total = n(qty) > 0 ? n(qty) * (type === 'limit' && n(limit) > 0 ? n(limit) : price) : 0;
+  const tabs = [['pos', 'Position'], ['ord', `Ordres ouverts (${acct?.orders.length ?? 0})`], ['hist', 'Historique'], ['bot', 'Robot NovaScript'], ['top', 'Classement']] as const;
 
   return (
-    <div className="space-y-4">
-      <div role="note" className="flex items-start gap-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-xs text-amber-200">
-        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />Simulation : prix fictifs et argent fictif (« € démo »). Aucun lien avec le NVC réel, qui n’a pas de cours. Rien n’est réellement acheté ni vendu.
+    <div className="space-y-2 font-sans text-[13px] text-[#eaecef]">
+      <div role="note" className="rounded-[4px] border border-[#f0b90b]/30 bg-[#f0b90b]/[0.06] px-3 py-1.5 text-[11px] text-[#f0b90b]">
+        MODE DÉMO — prix fictifs et argent fictif (« € démo »). Sans lien avec le NVC réel, qui n’a pas de cours. Aucun achat ni vente réels.
       </div>
 
-      <div ref={box} className={`space-y-3 ${full ? 'overflow-auto bg-[#0a0a0a] p-4' : ''}`}>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <div className="text-xs text-neutral-500">NVC-DÉMO / € démo</div>
-            <div className="flex items-baseline gap-3"><span className="text-3xl font-light tabular-nums">{price ? px(price) : '…'}</span>
-              <span className={`text-sm font-medium ${chg >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{chg >= 0 ? '+' : ''}{chg.toFixed(2).replace('.', ',')} %</span></div>
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            {TF.map(([v, l]) => <button key={v} onClick={() => setTf(v)} aria-pressed={tf === v} className={`rounded-full px-3 py-1 text-xs font-semibold ${tf === v ? 'bg-white text-black' : 'text-neutral-400 hover:text-white'}`}>{l}</button>)}
-            <button onClick={() => setMa(!ma)} aria-pressed={ma} className={`rounded-full px-3 py-1 text-xs font-semibold ${ma ? 'text-amber-300' : 'text-neutral-500'}`}>MM 20/50</button>
-            <button onClick={() => (full ? document.exitFullscreen() : box.current?.requestFullscreen())} aria-label={full ? 'Quitter le plein écran' : 'Plein écran'} className="rounded-full p-1.5 text-neutral-400 hover:text-white">
+      {/* bandeau de marché */}
+      <div className={`${panel} flex flex-wrap items-center gap-x-6 gap-y-1 rounded-[4px] px-3 py-2`}>
+        <div><div className="text-[15px] font-semibold">NVC-DÉMO<span className="text-[#848e9c]">/€D</span></div><div className="text-[11px] text-[#848e9c]">Marché simulé</div></div>
+        <div className={`font-mono text-[20px] ${chg >= 0 ? 'text-[#0ecb81]' : 'text-[#f6465d]'}`}>{price ? px(price) : '—'}</div>
+        {[['Variation', `${chg >= 0 ? '+' : ''}${n2(chg)} %`, chg >= 0 ? 'text-[#0ecb81]' : 'text-[#f6465d]'], ['Haut', hi ? px(hi) : '—', ''], ['Bas', lo ? px(lo) : '—', ''], ['Volume', vol.toLocaleString('fr-FR'), '']].map(([k, v, c]) => (
+          <div key={k}><div className="text-[11px] text-[#848e9c]">{k} ({TF.find((t) => t[0] === tf)![1]} × {bars.length})</div><div className={`font-mono ${c}`}>{v}</div></div>
+        ))}
+      </div>
+
+      <div className="grid gap-2 lg:grid-cols-[1fr_320px]">
+        {/* graphique */}
+        <div ref={box} className={`${panel} rounded-[4px] ${full ? 'overflow-auto p-2' : ''}`}>
+          <div className="flex items-center gap-1 border-b border-[#1f2329] px-2 py-1.5 text-[12px]">
+            {TF.map(([v, l]) => <button key={v} onClick={() => setTf(v)} aria-pressed={tf === v} className={`rounded-[3px] px-2 py-0.5 ${tf === v ? 'bg-[#2b3139] text-[#eaecef]' : 'text-[#848e9c] hover:text-[#eaecef]'}`}>{l}</button>)}
+            <span className="mx-2 h-4 w-px bg-[#2b3139]" />
+            <button onClick={() => setMa(!ma)} aria-pressed={ma} className={`rounded-[3px] px-2 py-0.5 ${ma ? 'text-[#f0b90b]' : 'text-[#848e9c]'}`}>Indicateurs : MM 20/50</button>
+            <button onClick={() => (full ? document.exitFullscreen() : box.current?.requestFullscreen())} aria-label={full ? 'Quitter le plein écran' : 'Plein écran'} className="ml-auto rounded-[3px] p-1 text-[#848e9c] hover:text-[#eaecef]">
               {full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
           </div>
+          <Chart bars={bars} price={price} showMa={ma} narrow={narrow} />
         </div>
-        <BCard className="p-2"><Chart bars={market?.candles ?? []} price={price} showMa={ma} narrow={narrow} /></BCard>
+
+        {/* passage d'ordre */}
+        <div className={`${panel} space-y-3 rounded-[4px] p-3`}>
+          <div className="grid grid-cols-2 border-b border-[#1f2329]">
+            {(['buy', 'sell'] as const).map((s) => <button key={s} onClick={() => setSide(s)} className={`-mb-px border-b-2 py-2 font-semibold ${side === s ? (s === 'buy' ? 'border-[#0ecb81] text-[#0ecb81]' : 'border-[#f6465d] text-[#f6465d]') : 'border-transparent text-[#848e9c]'}`}>{s === 'buy' ? 'Acheter' : 'Vendre'}</button>)}
+          </div>
+          <div className="flex gap-3 text-[12px]">{(['market', 'limit'] as const).map((t) => <button key={t} onClick={() => setType(t)} className={type === t ? 'text-[#eaecef]' : 'text-[#848e9c]'}>{t === 'market' ? 'Marché' : 'Limite'}</button>)}</div>
+          {type === 'limit' && <div><label htmlFor="lim" className={lab}>Prix (€D)</label><input id="lim" className={field} inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder={price ? px(price) : ''} /></div>}
+          <div><label htmlFor="qty" className={lab}>Quantité (NVC-DÉMO)</label><input id="qty" className={field} inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="0,0000" />
+            <div className="mt-1.5 grid grid-cols-4 gap-1">{[25, 50, 75, 100].map((p) => <button key={p} onClick={() => setQty(String(Math.floor(maxQty * p) / 100))} className="rounded-[3px] border border-[#2b3139] py-0.5 text-[11px] text-[#848e9c] hover:border-[#5e6673] hover:text-[#eaecef]">{p} %</button>)}</div></div>
+          {side === 'buy' && <div className="grid grid-cols-2 gap-2">
+            <div><label htmlFor="sl" className={lab}>Stop loss</label><input id="sl" className={field} inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="Prix" /></div>
+            <div><label htmlFor="tp" className={lab}>Take profit</label><input id="tp" className={field} inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="Prix" /></div></div>}
+          <dl className="space-y-0.5 text-[12px] text-[#848e9c]">
+            <div className="flex justify-between"><dt>Disponible</dt><dd className="font-mono text-[#eaecef]">{acct ? (side === 'buy' ? `${n2(acct.cash)} €D` : `${acct.qty} NVC-D`) : '—'}</dd></div>
+            <div className="flex justify-between"><dt>Total</dt><dd className="font-mono text-[#eaecef]">{n2(total)} €D</dd></div>
+          </dl>
+          {err && <p role="alert" className="text-[12px] text-[#f6465d]">{err}</p>}
+          <button disabled={busy || !(n(qty) > 0)} onClick={async () => { if (await act('order', { side, type, qty: n(qty), price: n(limit) || undefined, sl: n(sl) || undefined, tp: n(tp) || undefined })) setQty(''); }}
+            className={`w-full rounded-[4px] py-2.5 font-semibold text-white transition disabled:opacity-40 ${side === 'buy' ? 'bg-[#0ecb81] hover:bg-[#0bb874]' : 'bg-[#f6465d] hover:bg-[#e43f55]'}`}>
+            {side === 'buy' ? 'Acheter' : 'Vendre'} NVC-DÉMO
+          </button>
+          {acct && <dl className="space-y-0.5 border-t border-[#1f2329] pt-2 text-[12px] text-[#848e9c]">
+            <div className="flex justify-between"><dt>Valeur du compte</dt><dd className="font-mono text-[#eaecef]">{n2(acct.equity)} €D</dd></div>
+            <div className="flex justify-between"><dt>Résultat total</dt><dd className={`font-mono ${acct.pnl >= 0 ? 'text-[#0ecb81]' : 'text-[#f6465d]'}`}>{acct.pnl >= 0 ? '+' : ''}{n2(acct.pnl)} ({n2(acct.pnlPct)} %)</dd></div>
+          </dl>}
+        </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-[1fr_1.3fr]">
-        <BCard className="space-y-3">
-          <div className="grid grid-cols-2 gap-1 rounded-full bg-white/[0.05] p-1">
-            {(['buy', 'sell'] as const).map((s) => <button key={s} onClick={() => setSide(s)} className={`rounded-full py-2 text-sm font-semibold ${side === s ? (s === 'buy' ? 'bg-emerald-500 text-black' : 'bg-rose-500 text-black') : 'text-neutral-400'}`}>{s === 'buy' ? 'Acheter' : 'Vendre'}</button>)}
-          </div>
-          <div className="flex gap-2 text-xs">{(['market', 'limit'] as const).map((t) => <button key={t} onClick={() => setType(t)} className={`rounded-full px-3 py-1 ${type === t ? 'bg-white/15 text-white' : 'text-neutral-500'}`}>{t === 'market' ? 'Au marché' : 'Limite'}</button>)}</div>
-          {type === 'limit' && <div><label htmlFor="lim" className={bLabel}>Prix limite</label><input id="lim" className={bInput} inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder={price ? px(price) : ''} /></div>}
-          <div><label htmlFor="qty" className={bLabel}>Quantité (NVC-DÉMO)</label><input id="qty" className={bInput} inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="0" />
-            <div className="mt-2 flex gap-1">{[25, 50, 100].map((p) => <button key={p} onClick={() => setQty(String(Math.floor(maxQty * p) / 100))} className="flex-1 rounded-full bg-white/[0.05] py-1 text-xs text-neutral-300 hover:bg-white/10">{p} %</button>)}</div></div>
-          {side === 'buy' && <div className="grid grid-cols-2 gap-2">
-            <div><label htmlFor="sl" className={bLabel}>Stop loss</label><input id="sl" className={bInput} inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="prix" /></div>
-            <div><label htmlFor="tp" className={bLabel}>Take profit</label><input id="tp" className={bInput} inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="prix" /></div></div>}
-          {err && <BError>{err}</BError>}
-          <BButton className={`w-full ${side === 'buy' ? '!bg-emerald-500' : '!bg-rose-500'}`} loading={busy} disabled={!(n(qty) > 0)}
-            onClick={async () => { if (await act('order', { side, type, qty: n(qty), price: n(limit) || undefined, sl: n(sl) || undefined, tp: n(tp) || undefined })) { setQty(''); } }}>
-            {side === 'buy' ? 'Acheter' : 'Vendre'} {n(qty) > 0 ? `${n(qty)} NVC-DÉMO` : ''}
-          </BButton>
-          {acct && <dl className="space-y-1 text-xs text-neutral-400">
-            <div className="flex justify-between"><dt>Solde</dt><dd className="text-white">{eur(acct.cash)}</dd></div>
-            <div className="flex justify-between"><dt>Valeur totale</dt><dd className="text-white">{eur(acct.equity)}</dd></div>
-            <div className="flex justify-between"><dt>Résultat</dt><dd className={acct.pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{acct.pnl >= 0 ? '+' : ''}{eur(acct.pnl)} ({acct.pnlPct.toFixed(2).replace('.', ',')} %)</dd></div>
-          </dl>}
-        </BCard>
-
-        <BCard className="space-y-3">
-          <div className="flex gap-1 overflow-x-auto text-xs" role="tablist">
-            {([['pos', 'Position'], ['ord', `Ordres (${acct?.orders.length ?? 0})`], ['hist', 'Historique'], ['bot', 'Robot'], ['top', 'Classement']] as const).map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-3 py-1.5 font-semibold ${tab === k ? 'bg-white text-black' : 'text-neutral-400'}`}>{l}</button>))}
-          </div>
+      {/* tableau du bas */}
+      <div className={`${panel} rounded-[4px]`}>
+        <div className="flex overflow-x-auto border-b border-[#1f2329] text-[12px]" role="tablist">
+          {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px shrink-0 border-b-2 px-3 py-2 ${tab === k ? 'border-[#f0b90b] text-[#eaecef]' : 'border-transparent text-[#848e9c] hover:text-[#eaecef]'}`}>{l}</button>)}
+        </div>
+        <div className="overflow-x-auto p-3">
           {tab === 'pos' && acct && (acct.qty > 0 ? (
-            <div className="space-y-3 text-sm">
-              <div className="grid grid-cols-3 gap-2">
-                {[['Quantité', acct.qty.toLocaleString('fr-FR')], ['Prix moyen', px(acct.avg)], ['Plus/moins-value', `${((price / acct.avg - 1) * 100).toFixed(2).replace('.', ',')} %`]].map(([k, v]) => <div key={k} className="rounded-2xl border border-white/10 p-2"><div className="text-[11px] text-neutral-500">{k}</div><div className="font-semibold tabular-nums">{v}</div></div>)}
-              </div>
-              <p className="text-xs text-neutral-400">Stop loss : <b className="text-white">{acct.sl ? px(acct.sl) : '—'}</b> · Take profit : <b className="text-white">{acct.tp ? px(acct.tp) : '—'}</b></p>
-              <div className="flex gap-2">
-                <BButton variant="ghost" className="flex-1" onClick={() => act('protect', { sl: n(sl) || undefined, tp: n(tp) || undefined })}>Appliquer SL/TP saisis</BButton>
-                <BButton variant="danger" className="flex-1" onClick={() => act('order', { side: 'sell', type: 'market', qty: acct.qty })}>Tout vendre</BButton>
-              </div>
-            </div>) : <p className="py-6 text-center text-sm text-neutral-500">Aucune position ouverte.</p>)}
-          {tab === 'ord' && acct && (acct.orders.length ? <ul className="divide-y divide-white/[0.06] text-sm">{acct.orders.map((o) => (
-            <li key={o.id} className="flex items-center justify-between py-2"><span className={o.side === 'buy' ? 'text-emerald-400' : 'text-rose-400'}>{o.side === 'buy' ? 'Achat' : 'Vente'} limite</span><span className="tabular-nums">{o.qty} à {px(o.price)}</span><button onClick={() => act('cancel', { id: o.id })} className="text-xs text-neutral-400 underline">Annuler</button></li>))}</ul>
-            : <p className="py-6 text-center text-sm text-neutral-500">Aucun ordre en attente.</p>)}
-          {tab === 'hist' && acct && (acct.history.length ? <ul className="max-h-72 divide-y divide-white/[0.06] overflow-y-auto text-xs">{acct.history.map((f, i) => (
-            <li key={i} className="flex justify-between gap-2 py-2"><span className="text-neutral-500">{new Date(f.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span><span className={f.side === 'buy' ? 'text-emerald-400' : 'text-rose-400'}>{f.side === 'buy' ? 'Achat' : 'Vente'}</span><span className="tabular-nums">{f.qty} à {px(f.price)}</span><span className="text-neutral-500">{f.reason}</span></li>))}</ul>
-            : <p className="py-6 text-center text-sm text-neutral-500">Aucune opération.</p>)}
+            <table className="w-full min-w-[560px] text-[12px]"><thead><tr className="text-left text-[#848e9c]"><th className="pb-2 font-normal">Marché</th><th className="font-normal">Quantité</th><th className="font-normal">Prix d’entrée</th><th className="font-normal">Prix actuel</th><th className="font-normal">P&L</th><th className="font-normal">SL / TP</th><th /></tr></thead>
+              <tbody><tr className="font-mono">
+                <td className="py-1.5 font-sans">NVC-DÉMO</td><td>{acct.qty}</td><td>{px(acct.avg)}</td><td>{px(price)}</td>
+                <td className={price >= acct.avg ? 'text-[#0ecb81]' : 'text-[#f6465d]'}>{n2((price - acct.avg) * acct.qty)} ({n2((price / acct.avg - 1) * 100)} %)</td>
+                <td>{acct.sl ? px(acct.sl) : '—'} / {acct.tp ? px(acct.tp) : '—'}</td>
+                <td className="space-x-3 text-right font-sans"><button onClick={() => act('protect', { sl: n(sl) || undefined, tp: n(tp) || undefined })} className="text-[#f0b90b] hover:underline">Modifier SL/TP</button><button onClick={() => act('order', { side: 'sell', type: 'market', qty: acct.qty })} className="text-[#f6465d] hover:underline">Clôturer</button></td>
+              </tr></tbody></table>) : <p className="py-4 text-center text-[#5e6673]">Aucune position ouverte.</p>)}
+          {tab === 'ord' && acct && (acct.orders.length ? (
+            <table className="w-full min-w-[480px] text-[12px]"><thead><tr className="text-left text-[#848e9c]"><th className="pb-2 font-normal">Heure</th><th className="font-normal">Type</th><th className="font-normal">Sens</th><th className="font-normal">Prix</th><th className="font-normal">Quantité</th><th /></tr></thead>
+              <tbody>{acct.orders.map((o) => <tr key={o.id} className="font-mono"><td className="py-1.5">{hm(o.at)}</td><td className="font-sans">Limite</td><td className={o.side === 'buy' ? 'text-[#0ecb81]' : 'text-[#f6465d]'}>{o.side === 'buy' ? 'Achat' : 'Vente'}</td><td>{px(o.price)}</td><td>{o.qty}</td><td className="text-right font-sans"><button onClick={() => act('cancel', { id: o.id })} className="text-[#f0b90b] hover:underline">Annuler</button></td></tr>)}</tbody></table>)
+            : <p className="py-4 text-center text-[#5e6673]">Aucun ordre ouvert.</p>)}
+          {tab === 'hist' && acct && (acct.history.length ? (
+            <table className="w-full min-w-[480px] text-[12px]"><thead><tr className="text-left text-[#848e9c]"><th className="pb-2 font-normal">Heure</th><th className="font-normal">Sens</th><th className="font-normal">Prix</th><th className="font-normal">Quantité</th><th className="font-normal">Origine</th></tr></thead>
+              <tbody>{acct.history.slice(0, 50).map((f, i) => <tr key={i} className="font-mono"><td className="py-1">{hm(f.at)}</td><td className={f.side === 'buy' ? 'text-[#0ecb81]' : 'text-[#f6465d]'}>{f.side === 'buy' ? 'Achat' : 'Vente'}</td><td>{px(f.price)}</td><td>{f.qty}</td><td className="font-sans text-[#848e9c]">{f.reason}</td></tr>)}</tbody></table>)
+            : <p className="py-4 text-center text-[#5e6673]">Aucune opération.</p>)}
           {tab === 'bot' && acct && (
-            <div className="space-y-2">
-              <p className="flex items-center gap-2 text-xs text-neutral-400"><Bot className="h-4 w-4" />Votre robot tourne sur le serveur, en temps réel, à chaque nouvelle bougie de 1 minute, même page fermée.
-                <span className={`ml-auto rounded-full px-2 py-0.5 ${acct.bot?.on ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/5 text-neutral-500'}`}>{acct.bot?.on ? 'en marche' : 'arrêté'}</span></p>
-              <textarea aria-label="Code du robot (NovaScript)" spellCheck={false} value={src} onChange={(e) => setSrc(e.target.value)} rows={11}
-                className="w-full rounded-2xl border border-white/10 bg-[#0d0d0d] p-3 font-mono text-xs leading-5 text-emerald-200 outline-none focus:border-white/30" />
-              {syntax ? <p className="text-xs text-rose-400">{syntax}</p> : <p className="text-xs text-emerald-400">Syntaxe correcte.</p>}
-              <div className="flex flex-wrap gap-2">
-                <BButton className="flex-1" disabled={!!syntax} loading={busy} onClick={() => act('bot', { src, on: true })}><Play className="h-4 w-4" />Enregistrer et démarrer</BButton>
-                <BButton variant="ghost" disabled={!acct.bot?.on} onClick={() => act('bot', { src: acct.bot!.src, on: false })}><Square className="h-4 w-4" />Arrêter</BButton>
-                <BButton variant="ghost" onClick={() => setSrc(EXAMPLE_BOT)}>Exemple</BButton>
+            <div className="grid gap-3 lg:grid-cols-[1fr_340px]">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-[12px] text-[#848e9c]"><Bot className="h-4 w-4" />Exécuté sur le serveur à chaque bougie de 1 minute, même page fermée.
+                  <span className={`ml-auto rounded-[3px] px-2 py-0.5 text-[11px] ${acct.bot?.on ? 'bg-[#0ecb81]/15 text-[#0ecb81]' : 'bg-[#2b3139] text-[#848e9c]'}`}>{acct.bot?.on ? '● EN MARCHE' : '○ ARRÊTÉ'}</span></div>
+                <textarea aria-label="Code du robot (NovaScript)" spellCheck={false} value={src} onChange={(e) => setSrc(e.target.value)} rows={14}
+                  className="w-full rounded-[4px] border border-[#2b3139] bg-[#0b0e11] p-3 font-mono text-[12px] leading-5 text-[#d1d4dc] outline-none focus:border-[#f0b90b]" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`mr-auto text-[12px] ${syntax ? 'text-[#f6465d]' : 'text-[#0ecb81]'}`}>{syntax || 'Compilation réussie'}</span>
+                  <button onClick={() => setSrc(EXAMPLE_BOT)} className="rounded-[4px] border border-[#2b3139] px-3 py-1.5 text-[12px] text-[#848e9c] hover:text-[#eaecef]">Exemple</button>
+                  <button disabled={!acct.bot?.on || busy} onClick={() => act('bot', { src: acct.bot!.src, on: false })} className="flex items-center gap-1 rounded-[4px] border border-[#2b3139] px-3 py-1.5 text-[12px] disabled:opacity-40"><Square className="h-3.5 w-3.5" />Arrêter</button>
+                  <button disabled={!!syntax || busy} onClick={() => act('bot', { src, on: true })} className="flex items-center gap-1 rounded-[4px] bg-[#f0b90b] px-3 py-1.5 text-[12px] font-semibold text-[#0b0e11] disabled:opacity-40"><Play className="h-3.5 w-3.5" />Enregistrer et démarrer</button>
+                </div>
               </div>
-              <details className="text-xs text-neutral-400"><summary className="cursor-pointer">Aide NovaScript</summary>
-                <p className="mt-2 leading-5">Valeurs : close, open, high, low, volume, position, cash, equity, bar_index · Indicateurs : sma, ema, rsi, highest, lowest (source, longueur) · crossover(a, b), crossunder(a, b), abs, min, max, round · Actions : buy(quantité), sell(quantité), sell_all(), log(valeur) · Conditions : if / else (lignes indentées), and, or, not · Commentaires : //</p></details>
-              {!!acct.bot?.logs.length && <pre className="max-h-40 overflow-y-auto rounded-2xl bg-black/40 p-3 text-[11px] leading-5 text-neutral-400">{acct.bot.logs.join('\n')}</pre>}
+              <div className="space-y-2">
+                <div className="text-[11px] uppercase tracking-wide text-[#848e9c]">Journal</div>
+                <pre className="h-44 overflow-y-auto rounded-[4px] border border-[#1f2329] bg-[#0b0e11] p-2 font-mono text-[11px] leading-5 text-[#848e9c]">{acct.bot?.logs.join('\n') || '—'}</pre>
+                <details className="text-[11px] text-[#848e9c]" open={!narrow}><summary className="cursor-pointer text-[#eaecef]">Référence NovaScript</summary>
+                  <p className="mt-1 leading-5"><b className="text-[#eaecef]">Valeurs</b> close, open, high, low, volume, position, cash, equity, bar_index<br /><b className="text-[#eaecef]">Indicateurs</b> sma, ema, rsi, highest, lowest (source, longueur)<br /><b className="text-[#eaecef]">Signaux</b> crossover(a, b), crossunder(a, b) · abs, min, max, round<br /><b className="text-[#eaecef]">Ordres</b> buy(qté), sell(qté), sell_all(), log(valeur)<br /><b className="text-[#eaecef]">Logique</b> if / else (indentation), and, or, not · // commentaire</p></details>
+              </div>
             </div>)}
           {tab === 'top' && (board?.rows.length ? (
-            <ol className="divide-y divide-white/[0.06] text-sm">{board.rows.map((r) => (
-              <li key={r.address} className={`flex items-center gap-3 py-2 ${r.address === kp.address ? 'text-amber-300' : ''}`}>
-                <span className="w-6 text-neutral-500">{r.rank <= 3 ? <Trophy className={`h-4 w-4 ${['text-amber-300', 'text-neutral-300', 'text-orange-400'][r.rank - 1]}`} /> : r.rank}</span>
-                <span className="min-w-0 flex-1 truncate">{r.name ? `@${r.name}` : `${r.address.slice(0, 10)}…`}{r.bot && <Bot className="ml-1 inline h-3.5 w-3.5 text-neutral-500" aria-label="robot" />}</span>
-                <span className="tabular-nums">{eur(r.equity, 0)}</span>
-                <span className={`w-16 text-right tabular-nums ${r.pnlPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{r.pnlPct >= 0 ? '+' : ''}{r.pnlPct.toFixed(1).replace('.', ',')} %</span>
-              </li>))}</ol>) : <p className="py-6 text-center text-sm text-neutral-500">Personne n’a encore tradé. Soyez le premier !</p>)}
-        </BCard>
+            <table className="w-full min-w-[420px] text-[12px]"><thead><tr className="text-left text-[#848e9c]"><th className="pb-2 font-normal">#</th><th className="font-normal">Trader</th><th className="text-right font-normal">Valeur</th><th className="text-right font-normal">Performance</th><th className="text-right font-normal">Trades</th></tr></thead>
+              <tbody>{board.rows.map((r) => (
+                <tr key={r.address} className={r.address === kp.address ? 'bg-[#f0b90b]/[0.06]' : ''}>
+                  <td className="py-1.5">{r.rank <= 3 ? <Trophy className={`h-3.5 w-3.5 ${['text-[#f0b90b]', 'text-[#c0c4cc]', 'text-[#c77b30]'][r.rank - 1]}`} aria-label={`${r.rank}e`} /> : r.rank}</td>
+                  <td className="max-w-[160px] truncate">{r.name ? `@${r.name}` : `${r.address.slice(0, 10)}…`}{r.bot && <Bot className="ml-1 inline h-3 w-3 text-[#848e9c]" aria-label="robot" />}</td>
+                  <td className="text-right font-mono">{n2(r.equity, 0)} €D</td>
+                  <td className={`text-right font-mono ${r.pnlPct >= 0 ? 'text-[#0ecb81]' : 'text-[#f6465d]'}`}>{r.pnlPct >= 0 ? '+' : ''}{n2(r.pnlPct)} %</td>
+                  <td className="text-right font-mono text-[#848e9c]">{r.trades}</td>
+                </tr>))}</tbody></table>) : <p className="py-4 text-center text-[#5e6673]">Aucun trader pour l’instant.</p>)}
+        </div>
       </div>
-      {acct && <button onClick={() => confirm('Remettre votre compte démo à 10 000 € démo ? Positions et historique seront effacés.') && act('reset', {})} className="text-xs text-neutral-500 underline">Réinitialiser mon compte démo</button>}
+      {acct && <button onClick={() => confirm('Remettre votre compte démo à 10 000 € démo ? Positions et historique seront effacés.') && act('reset', {})} className="px-1 text-[11px] text-[#5e6673] underline">Réinitialiser le compte démo</button>}
     </div>
   );
 }

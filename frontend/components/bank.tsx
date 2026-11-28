@@ -138,7 +138,7 @@ export function BankShell({ children }: { children: ReactNode }) {
           </nav>
         )}
       </header>
-      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+      <main className={`mx-auto ${path.startsWith("/banque/trading") ? "max-w-[1400px] px-2 py-3 sm:px-4" : "max-w-3xl px-4 py-6 sm:py-8"}`}>
         {w.unlocked ? <>{children}<IncomingToast me={w.unlocked.address} /></> : <div className="py-10"><Login /></div>}
       </main>
       {w.unlocked && (
