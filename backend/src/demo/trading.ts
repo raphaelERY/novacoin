@@ -27,15 +27,15 @@ export function createDemo(node: NovaNode, limiter: (n: number) => RequestHandle
     const i = Math.floor(x / period), f = x / period - i, s = f * f * (3 - 2 * f);
     return ((h(i, salt) * (1 - s) + h(i + 1, salt) * s) * 2 - 1) * amp;
   };
-  // mouvements modérés : ±10 % au plus sur plusieurs jours, quelques % au plus sur quelques heures (prix entre ~2,2 et ~2,8)
-  const boundary = (m: number) => 2.5 * Math.exp(noise(m, 4320, 0.06, 1) + noise(m, 720, 0.025, 2) + noise(m, 90, 0.01, 3) + noise(m, 12, 0.005, 4) + (h(m, 5) - 0.5) * 0.002);
+  // bougies vivantes (~0,25 % par minute) mais sans emballement : ~3 % d'amplitude sur 3 h, prix entre ~2,1 et ~2,8 sur un mois
+  const boundary = (m: number) => 2.5 * Math.exp(noise(m, 4320, 0.1, 1) + noise(m, 720, 0.035, 2) + noise(m, 90, 0.018, 3) + noise(m, 12, 0.01, 4) + (h(m, 5) - 0.5) * 0.007);
   const candle = (m: number): Bar => {
     const o = boundary(m), c = boundary(m + 1);
-    return { t: m * MIN, o, c, h: Math.max(o, c) * (1 + h(m, 6) * 0.002), l: Math.min(o, c) * (1 - h(m, 7) * 0.002), v: Math.round(400 + h(m, 8) * 3600 * (1 + Math.abs(c - o) / o * 150)) };
+    return { t: m * MIN, o, c, h: Math.max(o, c) * (1 + h(m, 6) * 0.0035), l: Math.min(o, c) * (1 - h(m, 7) * 0.0035), v: Math.round(400 + h(m, 8) * 3600 * (1 + Math.abs(c - o) / o * 150)) };
   };
   const priceAt = (ms: number) => {
     const m = Math.floor(ms / MIN), k = candle(m), s = (ms % MIN) / MIN;
-    const p = k.o + (k.c - k.o) * s + (h(Math.floor(ms / 1000), 9) - 0.5) * k.o * 0.0008;
+    const p = k.o + (k.c - k.o) * s + (h(Math.floor(ms / 1000), 9) - 0.5) * k.o * 0.0015;
     return Math.min(k.h, Math.max(k.l, p));
   };
   /** Bougie en cours : seulement le chemin déjà parcouru, jamais la clôture future. */
